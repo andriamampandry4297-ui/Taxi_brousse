@@ -24,3 +24,13 @@ Flight::route('GET /admin', function (): void {
     Auth::requireRole('administrateur');
     Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace administrateur']);
 });
+
+Flight::route('GET /admin/clients', function (): void {
+    Auth::requireRole('administrateur');
+    AdminClientController::index();
+});
+
+Flight::route('GET /admin/clients/@id:[0-9]+', function (int $id): void {
+    Auth::requireRole('administrateur');
+    AdminClientController::show($id);
+});

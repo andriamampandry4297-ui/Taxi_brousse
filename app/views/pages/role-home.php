@@ -14,6 +14,9 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
     <h1><?= $h($roleLabel) ?></h1>
     <p>Bonjour <?= $h(trim(($user['prenom'] ?? '') . ' ' . $user['nom'])) ?>.</p>
     <p>Votre espace est prêt. Les fonctions de gestion arrivent dans les prochaines étapes.</p>
+    <?php if (($user['role'] ?? '') === 'administrateur'): ?>
+        <p><a href="/admin/clients">Ouvrir la gestion des clients</a></p>
+    <?php endif; ?>
     <form method="post" action="/deconnexion">
         <input type="hidden" name="_csrf_token" value="<?= $h(Csrf::token()) ?>">
         <button type="submit">Se déconnecter</button>
