@@ -40,14 +40,7 @@ if (!defined('BASE_URL')) {
      // Base URL for your app. Change if app is in a subdirectory (e.g., '/myapp/')
 }
 
-if (!defined('DB_HOST')) {
-    define('DB_HOST', '127.0.0.1');
-    define('DB_PORT', '3306');
-    define('DB_NAME', 'tp_validation');
-    define('DB_USER', 'root');
-    define('DB_PASS', '');
-    define('DB_CHARSET', 'utf8mb4');
-}
+require_once __DIR__ . '/config/database.php';
 
 
 $app->set('flight.case_sensitive', false);    // Set true for case sensitive routes. Default: false

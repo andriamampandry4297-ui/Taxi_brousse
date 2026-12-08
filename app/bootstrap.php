@@ -3,14 +3,16 @@ require_once __DIR__ . '/config.php';
 
 
 Flight::register('db', 'PDO', array(
-    "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET,
-    DB_USER,
-    DB_PASS,
+    'sqlite:' . DB_PATH,
+    null,
+    null,
     array(
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
     )
-));
+), function (PDO $pdo) {
+    $pdo->exec('PRAGMA foreign_keys = ON');
+});
 
 /*
  * This is the file called bootstrap who's job is to make sure that all the
