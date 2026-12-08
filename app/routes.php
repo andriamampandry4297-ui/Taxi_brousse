@@ -1,10 +1,26 @@
 <?php
 
 Flight::route('GET /', function (): void {
-    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
-            . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<title>Taxi-brousse</title></head><body>'
-            . '<main><h1>Bienvenue sur Taxi-brousse</h1>'
-            . '<p>Application en cours de préparation avec FlightPHP.</p></main>'
-            . '</body></html>';
+    Flight::render('pages/home', ['user' => $_SESSION['user'] ?? null]);
+});
+
+Flight::route('GET /inscription', [AuthController::class, 'showRegister']);
+Flight::route('POST /inscription', [AuthController::class, 'register']);
+Flight::route('GET /connexion', [AuthController::class, 'showLogin']);
+Flight::route('POST /connexion', [AuthController::class, 'login']);
+Flight::route('POST /deconnexion', [AuthController::class, 'logout']);
+
+Flight::route('GET /client', function (): void {
+    Auth::requireRole('client');
+    Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace client']);
+});
+
+Flight::route('GET /chauffeur', function (): void {
+    Auth::requireRole('chauffeur');
+    Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace chauffeur']);
+});
+
+Flight::route('GET /admin', function (): void {
+    Auth::requireRole('administrateur');
+    Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace administrateur']);
 });
