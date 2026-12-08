@@ -1,0 +1,113 @@
+✅ Ce que tu fais actuellement (et pourquoi ça marche)
+1️⃣ Dans ta vue (app/views/auth/*.php)
+<?php
+include __DIR__ . '/../partials/style.php';
+?>
+
+
+➡️ __DIR__ = dossier courant (app/views/auth)
+➡️ ../partials/style.php = app/views/partials/style.php
+
+✔️ Chemin PHP correct
+✔️ Réutilisable dans toutes tes vues
+✔️ Parfait pour une archi MVC
+
+2️⃣ Contenu de style.php
+<link rel="manifest" href="/flight-mvc-validation-skeleton/assets/manifest-DTaoG9pG.json">
+
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/vendor-bootstrap-C9iorZI5.js"></script>
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/vendor-charts-DGwYAWel.js"></script>
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/vendor-ui-CflGdlft.js"></script>
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/main-DwHigVru.js"></script>
+
+<link rel="stylesheet" crossorigin href="/flight-mvc-validation-skeleton/public/assets/main-QD_VOj1Y.css">
+
+
+➡️ Tu utilises clairement un bundler (Vite / Webpack)
+➡️ Le CSS est compilé en un seul fichier
+➡️ Les hash (-QD_VOj1Y) = cache busting 🔥
+
+👉 C’est exactement ce qu’on fait en prod
+
+⚠️ Petit point IMPORTANT (mais facile à corriger)
+❌ Mélange CSS & JS dans style.php
+
+Ton fichier s’appelle style.php, mais il contient :
+
+✅ CSS
+
+❌ JavaScript
+
+❌ Manifest PWA
+
+👉 Techniquement OK
+👉 Conceptuellement pas propre
+
+✅ Organisation recommandée (MVC clean ✨)
+🔹 Option 1 — séparer clairement
+app/views/partials/head-assets.php
+<link rel="manifest" href="/flight-mvc-validation-skeleton/assets/manifest-DTaoG9pG.json">
+<link rel="stylesheet" crossorigin href="/flight-mvc-validation-skeleton/public/assets/main-QD_VOj1Y.css">
+
+app/views/partials/scripts.php
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/vendor-bootstrap-C9iorZI5.js"></script>
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/vendor-charts-DGwYAWel.js"></script>
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/vendor-ui-CflGdlft.js"></script>
+<script type="module" crossorigin src="/flight-mvc-validation-skeleton/public/assets/main-DwHigVru.js"></script>
+
+
+Dans tes vues :
+
+<?php include __DIR__ . '/../partials/head-assets.php'; ?>
+
+
+(dans <head>)
+
+<?php include __DIR__ . '/../partials/scripts.php'; ?>
+
+
+(avant </body>)
+
+✔️ Respect HTML
+✔️ Plus lisible
+✔️ Plus maintenable
+
+🧠 Autre amélioration PRO (très recommandée)
+🔧 Centraliser le chemin racine
+
+Dans un fichier config :
+
+define('BASE_URL', '/flight-mvc-validation-skeleton');
+
+
+Puis :
+
+<link rel="stylesheet" href="<?= BASE_URL ?>/public/assets/main-QD_VOj1Y.css">
+
+
+➡️ Évite les bugs si tu changes de dossier ou de domaine
+
+✅ Verdict final
+
+✔️ Ton approche MVC est bonne
+✔️ L’include PHP est correct
+✔️ Le CSS est bien centralisé
+✔️ Les assets sont gérés proprement par le bundler
+
+🔧 Seule vraie reco :
+👉 séparer CSS / JS / PWA en partials distincts
+
+Si tu veux, je peux aussi :
+
+vérifier ton vite.config.js
+
+t’aider à gérer automatiquement les hash
+
+ou te proposer une structure MVC encore plus clean
+
+Dis-moi 😉
+
+
+
+
+ChatGPT peut faire des erreurs. Envisagez de vérifier les informations importantes.
