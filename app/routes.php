@@ -30,7 +30,62 @@ Flight::route('GET /admin/clients', function (): void {
     AdminClientController::index();
 });
 
-Flight::route('GET /admin/clients/@id:[0-9]+', function (int $id): void {
+Flight::route('GET /admin/clients/nouveau', function (): void {
     Auth::requireRole('administrateur');
-    AdminClientController::show($id);
+    AdminClientController::create();
+});
+
+Flight::route('POST /admin/clients/nouveau', function (): void {
+    Auth::requireRole('administrateur');
+    AdminClientController::store();
+});
+
+Flight::route('GET /admin/clients/@id/modifier', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($clientId === false) {
+        AdminClientController::notFound();
+        return;
+    }
+    AdminClientController::edit($clientId);
+});
+
+Flight::route('POST /admin/clients/@id/modifier', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($clientId === false) {
+        AdminClientController::notFound();
+        return;
+    }
+    AdminClientController::update($clientId);
+});
+
+Flight::route('GET /admin/clients/@id/supprimer', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($clientId === false) {
+        AdminClientController::notFound();
+        return;
+    }
+    AdminClientController::confirmDelete($clientId);
+});
+
+Flight::route('POST /admin/clients/@id/supprimer', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($clientId === false) {
+        AdminClientController::notFound();
+        return;
+    }
+    AdminClientController::delete($clientId);
+});
+
+Flight::route('GET /admin/clients/@id', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($clientId === false) {
+        AdminClientController::notFound();
+        return;
+    }
+    AdminClientController::show($clientId);
 });

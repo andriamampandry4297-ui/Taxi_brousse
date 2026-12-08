@@ -25,11 +25,11 @@
 |---|---|---|---|
 | 1 | Organisation du binôme | En cours | 08-12 |
 | 2 | Environnement installé | Termine | 08-12 |
-| 3 | Premier « Hello » avec Flight | En cours | 08-12 |
+| 3 | Premier « Hello » avec Flight | Terminé | 08-12 |
 | 4 | Cahier des charges lu et note de recherche commencée | À faire | 08-12 |
-| 5 | Modèle de données et base SQLite | À faire | … |
-| 6 | Première entité de bout en bout (clients) | À faire | … |
-| 7 | Authentification et rôles | À faire | … |
+| 5 | Modèle de données et base SQLite | Terminé | 08-12 |
+| 6 | Première entité de bout en bout (clients) | En cours | 08-12 |
+| 7 | Authentification et rôles | En cours | 08-12 |
 | 8 | Maquettes et retours visuels | À faire | … |
 | 9 | Jalon de fin de séance | À faire | … |
 
@@ -42,9 +42,9 @@
 - [X] `.gitignore` en place (au minimum `vendor/`)
 - [ ] Règles de travail écrites (branches, messages de commit)
 
-**Répartition du travail pour cette étape :** …
+**Répartition du travail pour cette étape :** Les commits disponibles montrent des contributions des deux membres (schéma/accueil et authentification, puis routes et gestion des clients). Répartition complète à préciser.
 
-**Difficultés rencontrées : ** …
+**Difficultés rencontrées :** Une erreur de routage vers l’espace client a été corrigée (commit ? authentification02_erreur dans acces espace client probleme route ?).
 
 ---
 
@@ -52,7 +52,7 @@
 
 - [ ] PHP installé (version : …)
 - [ ] Composer installé (version : …)
-- [ ] Extension `pdo_sqlite` présente (vérifiée avec `php -m`)
+- [X] Extension `pdo_sqlite` pr?sente (v?rifi?e avec `php -m`)
 - [ ] Environnement identique ou comparable chez les deux membres
 
 **Difficultés rencontrées et solutions trouvées :** …
@@ -62,15 +62,15 @@
 ## Étape 3 : Premier « Hello » avec Flight
 
 - [X] FlightPHP installé
-- [ ] Une première route répond dans le navigateur
-- [ ] Choix de départ : minimal / squelette (barrer la mention inutile)
-- [ ] Le rôle de chaque dossier ou fichier principal est compris
+- [X] Une première route répond dans le navigateur
+- [X] Choix de départ : minimal / squelette (barrer la mention inutile)
+- [] Le rôle de chaque dossier ou fichier principal est compris
 
-**Explication, en 3 lignes, du chemin parcouru par une requête (navigateur, route, réponse) :**
+**Explication, en 3 lignes, du chemin parcouru par une requ?te (navigateur, route, r?ponse) :**
 
-…
-
----
+Le navigateur envoie une requ?te HTTP ? `public/index.php`, qui charge Flight et initialise l?application.
+Flight compare l?URL et la m?thode ? une route d?finie dans `app/routes.php`, puis appelle le contr?leur associ?.
+Le contr?leur interroge SQLite via PDO si besoin, rend une vue ou redirige, puis Flight renvoie la r?ponse au navigateur.
 
 ## Étape 4 : Cahier des charges et note de recherche
 
@@ -82,6 +82,8 @@
 
 | Action | Visiteur | Utilisateur | Gestionnaire | Administrateur |
 |---|---|---|---|---|
+|  | … | … | … | … |
+| … | … | … | … | … |
 | … | … | … | … | … |
 
 **Pistes de recherche traitées :**
@@ -94,16 +96,16 @@
 
 ## Étape 5 : Modèle de données et base SQLite
 
-- [ ] Attributs, types, clés et contraintes définis pour chaque entité
-- [ ] Schéma du modèle dessiné (image ou fichier ajouté au dépôt)
-- [ ] Fichier `schema.sql` écrit
-- [ ] Fichier `seed.sql` avec des données de démonstration
-- [ ] Base SQLite créée à partir des scripts
-- [ ] Connexion PDO fonctionnelle
+- [X] Attributs, types, clés et contraintes définis pour chaque entité
+- [X] Schéma du modèle dessiné (image ou fichier ajouté au dépôt)
+- [X] Fichier `schema.sql` écrit
+- [X] Fichier `seed.sql` avec des données de démonstration (`database/seeds.sql`)
+- [X] Base SQLite créée à partir des scripts
+- [X] Connexion PDO fonctionnelle
 
 **Entités retenues et choix importants (clés, contraintes, suppression logique ou non) :**
 
-…
+Le schéma SQLite définit utilisateurs, profils clients/chauffeurs, véhicules, gares, trajets, voyages, réservations, paiements et journal d’actions. Clés primaires et clés étrangères structurent les liens ; des contraintes `UNIQUE` et `CHECK` protègent notamment e-mails, rôles et statuts. Les clients ont le champ `supprime_le` pour la suppression logique.
 
 **Difficultés rencontrées :** …
 
@@ -113,17 +115,17 @@
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Liste | [ ] | … | … |
-| Pagination | [ ] | … | … |
-| Détail | [ ] | … | … |
-| Page 404 pour un identifiant inexistant | [ ] | … | … |
+| Liste | [X] | 08-12 | ETU 2 |
+| Pagination | [X] | 08-12 | ETU 2 |
+| Détail | [X] | 08-12 | ETU 2 |
+| Page 404 pour un identifiant inexistant | [X] | 08-12 | ETU 2 |
 | Formulaire de création avec validation côté serveur | [ ] | … | … |
-| Modification | [ ] | … | … |
-| Suppression avec confirmation | [ ] | … | … |
+| Modification | [X] | 08-12 | ETU 2 |
+| Suppression avec confirmation | [ ] | À faire | — |
 
 **Choix techniques justifiés (organisation du code, gestion des erreurs, validation) :**
 
-…
+La logique est dans `AdminClientController` et les routes dans `app/routes.php`. Validation serveur, requêtes SQL préparées, tri limité aux colonnes autorisées, 404 si client absent et jeton CSRF sur les POST. La suppression du client n’est pas encore implémentée.
 
 ---
 
@@ -131,13 +133,13 @@
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Inscription | [ ] | … | … |
+| Inscription | [X] | 08-12 | ETU 2 |
 | Connexion avec mot de passe haché | [ ] | … | … |
-| Déconnexion | [ ] | … | … |
+| Déconnexion | [X] | 08-12 | ETU 2 |
 | Protection des pages selon le rôle | [ ] | … | … |
 | Contrôle des droits sur chaque route | [ ] | … | … |
 
-**Test de sécurité réalisé (exemple : changer l'identifiant dans l'adresse) et résultat :**
+**Test de sécurité réalisé (exemple : changer l’identifiant dans l’adresse) et résultat :**
 
 …
 
@@ -157,9 +159,9 @@
 ## Étape 9 : Jalon de fin de séance
 
 - [ ] Dépôt Git propre, avec un historique de commits lisible
-- [ ] `README` expliquant comment installer et lancer le projet
+- [X] `README` expliquant comment installer et lancer le projet
 - [ ] Base SQLite créée par script
-- [ ] Liste des clients affichée depuis la base
+- [X] Liste des clients affichée depuis la base (espace administrateur)
 
 **Adresse du dernier commit : …**
 

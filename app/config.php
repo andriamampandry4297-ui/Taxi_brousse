@@ -42,7 +42,8 @@ if (!defined('BASE_URL')) {
 }
 
 if (!defined('SQLITE_DATABASE')) {
-    define('SQLITE_DATABASE', dirname(__DIR__) . DIRECTORY_SEPARATOR . 'database'
+    $databaseOverride = getenv('TAXI_BROUSSE_DB');
+    define('SQLITE_DATABASE', $databaseOverride ?: dirname(__DIR__) . DIRECTORY_SEPARATOR . 'database'
         . DIRECTORY_SEPARATOR . 'taxi_brousse.sqlite');
 }
 

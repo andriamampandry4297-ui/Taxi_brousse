@@ -19,6 +19,24 @@ sqlite3 database/taxi_brousse.sqlite ".read database/schemas.sql"
 
 La commande `sqlite3` doit être installée. Elle crée le fichier `database/taxi_brousse.sqlite` et exécute le schéma. Pour réinitialiser la base, supprimer ce fichier puis relancer la commande.
 
+## Données de test
+
+Après l'initialisation du schéma, charge les données de démonstration :
+
+```sh
+sqlite3 database/taxi_brousse.sqlite ".read database/seeds.sql"
+```
+
+Le seed ajoute des comptes administrateur, client et chauffeur, un client sans compte, des gares, trajets, véhicules, départs et réservations. Il peut être relancé sans recréer les comptes et garde un départ de démonstration futur par horaire. Le relancer réinitialise aussi les mots de passe des comptes de démonstration.
+
+Comptes de démonstration (mot de passe commun : `test1234`) :
+
+- Administrateur : `admin@taxi-brousse.test`
+- Client : `client@taxi-brousse.test`
+- Chauffeur : `chauffeur@taxi-brousse.test`
+
+Ces comptes et mots de passe sont réservés à une base locale de développement; ne les utilise pas en production.
+
 ## Démarrer l'application
 
 Depuis la racine du projet :
