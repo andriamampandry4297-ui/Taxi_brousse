@@ -35,6 +35,7 @@ $app->path(__DIR__ . $ds . '..');
 
 // Core config variables
 // $app->set('flight.base_url', '/',);
+$app->set('flight.base_url', '/');
 if (!defined('BASE_URL')) {
     define('BASE_URL', rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') ?: '/');
      // Base URL for your app. Change if app is in a subdirectory (e.g., '/myapp/')
