@@ -2,8 +2,8 @@
 /**********************************************
  *         Application Environment            *
  **********************************************/
-// Set your timezone (e.g., 'America/New_York', 'UTC')
-date_default_timezone_set('UTC');
+// Fuseau horaire du projet.
+date_default_timezone_set('Indian/Antananarivo');
 
 // Error reporting level (E_ALL recommended for development)
 error_reporting(E_ALL);
@@ -40,13 +40,9 @@ if (!defined('BASE_URL')) {
      // Base URL for your app. Change if app is in a subdirectory (e.g., '/myapp/')
 }
 
-if (!defined('DB_HOST')) {
-    define('DB_HOST', '127.0.0.1');
-    define('DB_PORT', '3306');
-    define('DB_NAME', 'tp_validation');
-    define('DB_USER', 'root');
-    define('DB_PASS', '');
-    define('DB_CHARSET', 'utf8mb4');
+if (!defined('SQLITE_DATABASE')) {
+    define('SQLITE_DATABASE', dirname(__DIR__) . DIRECTORY_SEPARATOR . 'database'
+        . DIRECTORY_SEPARATOR . 'taxi_brousse.sqlite');
 }
 
 
