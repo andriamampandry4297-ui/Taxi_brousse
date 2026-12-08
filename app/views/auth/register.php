@@ -1,98 +1,52 @@
 <?php
-function e($v)
-{
-  return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8');
-}
-function cls_invalid($errors, $field)
-{
-  return ($errors[$field] ?? '') !== '' ? 'is-invalid' : '';
-}
-var_dump(BASE_URL);
+$h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-
 <head>
-  <meta charset="UTF-8">
-  <title>Inscription</title>
-  <link rel="stylesheet" href="/flight-mvc-validation-skeleton/public/css/bootstrap.min.css">
-  <?php include __DIR__ . '/../partials/head-assets.php'; ?>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Créer un compte — Taxi-brousse</title>
+    <style>
+        body{font:16px/1.5 system-ui,sans-serif;background:#f4f7f5;color:#17352b;margin:0;padding:2rem}
+        main{max-width:32rem;margin:2rem auto;background:white;padding:2rem;border-radius:1rem;box-shadow:0 8px 30px #17352b14}
+        label{display:block;margin-top:1rem;font-weight:600}input{box-sizing:border-box;width:100%;padding:.7rem;margin-top:.3rem;border:1px solid #b9c9c1;border-radius:.45rem}
+        button{margin-top:1.5rem;padding:.75rem 1rem;border:0;border-radius:.45rem;background:#176b4b;color:white;font-weight:700;cursor:pointer}
+        .error{color:#a32222;margin:.2rem 0 0}.links{margin-top:1rem}a{color:#176b4b}
+    </style>
 </head>
+<body><main>
+    <p><a href="/">← Accueil Taxi-brousse</a></p>
+    <h1>Créer un compte client</h1>
+    <p>Inscrivez-vous pour préparer et suivre vos réservations.</p>
+    <form method="post" action="/inscription">
+        <input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>">
+        <label for="nom">Nom</label>
+        <input id="nom" name="nom" autocomplete="family-name" required minlength="2" maxlength="80" value="<?= $h($values['nom']) ?>">
+        <?php if (isset($errors['nom'])): ?><p class="error"><?= $h($errors['nom']) ?></p><?php endif; ?>
 
-<body class="bg-light">
+        <label for="prenom">Prénom</label>
+        <input id="prenom" name="prenom" autocomplete="given-name" required minlength="2" maxlength="80" value="<?= $h($values['prenom']) ?>">
+        <?php if (isset($errors['prenom'])): ?><p class="error"><?= $h($errors['prenom']) ?></p><?php endif; ?>
 
-  <div class="row g-4 mb-5" style="margin-top: 150px; margin-left: 50px; margin-right: 50px;">
+        <label for="telephone">Téléphone</label>
+        <input id="telephone" name="telephone" type="tel" autocomplete="tel" required minlength="6" maxlength="20" value="<?= $h($values['telephone']) ?>">
+        <?php if (isset($errors['telephone'])): ?><p class="error"><?= $h($errors['telephone']) ?></p><?php endif; ?>
 
-    <div class="col-lg-8">
-      <div class="card">
-        <div class="card-header">
-          <h5 class="card-title mb-0">
-            <i class="bi bi-person-plus me-2 text-success"></i>
-            User Registration with Password Strength
-          </h5>
-        </div>
-        <div class="card-body">
-          <?php if (!empty($success)): ?>
-            <div class="alert alert-success">
-              Connexion reussi ✅
-            </div>
-            <?php redirectWithDelay('/home', 2); ?>
-          <?php endif; ?>
-          <form @submit.prevent="submitForm()" method="post" action="/register">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label">Username</label>
-                <div class="input-group">
-                  <span class="input-group-text"><i class="bi bi-person"></i></span>
-                  <input type="text" class="form-control <?= cls_invalid($errors, 'prenom') ?>" x-model="form.username"
-                    @input="validateField('username')" :class="getFieldClass('username')" placeholder="Enter username"
-                    required="" name="prenom">
-                </div>
-                <div class="invalid-feedback" x-show="errors.username" x-text="errors.username" style="display: none;">
-                  <?= e($errors['prenom'] ?? '') ?>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">Email</label>
-                <div class="input-group">
-                  <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                  <input type="email" class="form-control <?= cls_invalid($errors, 'email') ?>" x-model="form.email"
-                    @input="validateField('email')" :class="getFieldClass('email')" placeholder="Enter email"
-                    required="" name="email">
-                </div>
-                <div class="invalid-feedback" x-show="errors.email" x-text="errors.email" style="display: none;">
-                  <?= e($errors['email'] ?? '') ?>
-                </div>
-              </div>
-              <div class="col-12">
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" x-model="form.agreeTerms" required="" value="">
-                  <label class="form-check-label">
-                    I agree to the <a href="#" class="text-primary">Terms of Service</a> and <a href="#"
-                      class="text-primary">Privacy Policy</a>
-                  </label>
-                </div>
-              </div>
-              <div class="col-12">
-                <button type="submit" class="btn btn-success" :disabled="!isSubmittingReg">
-                  <span v-if="isSubmittingReg">
-                    <i class="bi bi-person-plus me-2"></i>
-                  </span>
+        <label for="email">Adresse e-mail</label>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" value="<?= $h($values['email']) ?>">
+        <?php if (isset($errors['email'])): ?><p class="error"><?= $h($errors['email']) ?></p><?php endif; ?>
 
-                  <span v-else>
-                    <div class="spinner-border spinner-border-sm me-2"></div>
-                    Creating Account...
-                  </span>
-                </button>
+        <label for="password">Mot de passe (8 caractères minimum)</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8">
+        <?php if (isset($errors['password'])): ?><p class="error"><?= $h($errors['password']) ?></p><?php endif; ?>
 
-              </div>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+        <label for="password_confirmation">Confirmer le mot de passe</label>
+        <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required minlength="8">
+        <?php if (isset($errors['password_confirmation'])): ?><p class="error"><?= $h($errors['password_confirmation']) ?></p><?php endif; ?>
 
-    <?php include __DIR__ . '/../partials/scripts.php'; ?>
-</body>
-
+        <button type="submit">Créer mon compte</button>
+    </form>
+    <p class="links">Vous avez déjà un compte ? <a href="/connexion">Se connecter</a></p>
+</main></body>
 </html>

@@ -1,18 +1,17 @@
 <?php
+
 require_once __DIR__ . '/config.php';
 
 
 Flight::register('db', 'PDO', array(
-    'sqlite:' . DB_PATH,
-    null,
-    null,
+    "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET,
+    DB_USER,
+    DB_PASS,
     array(
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
     )
-), function (PDO $pdo) {
-    $pdo->exec('PRAGMA foreign_keys = ON');
-});
+));
 
 /*
  * This is the file called bootstrap who's job is to make sure that all the
@@ -55,25 +54,5 @@ $router = $app->router();
 
 
 require_once __DIR__ . '/routes.php';
-/*
- * Load the routes file. the $router variable above is passed into the routes.php
- * file below so that you can define routes in that file.
- * A route is really just a URL, but saying route makes you sound cooler.
- * When someone hits that URL, you point them to a function or method 
- * that will handle the request.
- */
-// require('routes.php');
 
-// At this point, your app should have all the instructions it needs and it'll
-// "start" processing everything. This is where the magic happens.
-$app->start();
-/*
- .----..---.  .--.  .----.  .---.     .---. .-. .-.  .--.  .---.    .----. .-. .-..----. .----..-.  .-.
-{ {__ {_   _}/ {} \ | {}  }{_   _}   {_   _}| {_} | / {} \{_   _}   | {}  }| { } || {}  }| {}  }\ \/ / 
-.-._} } | | /  /\  \| .-. \  | |       | |  | { } |/  /\  \ | |     | .--' | {_} || .--' | .--'  }  {  
-`----'  `-' `-'  `-'`-' `-'  `-'       `-'  `-' `-'`-'  `-' `-'     `-'    `-----'`-'    `-'     `--'  
-*/
-
-// Flight::set('flight.views.path', __DIR__ . '/views');
-
-
+Flight::start();

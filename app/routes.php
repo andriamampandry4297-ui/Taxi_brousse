@@ -1,36 +1,26 @@
 <?php
-require_once __DIR__ . '/controllers/AuthController.php';
-require_once __DIR__ . '/services/Validator.php';
-require_once __DIR__ . '/services/UserService.php';
-require_once __DIR__ . '/repositories/UserRepository.php';
-require_once __DIR__ . '/controllers/HomeController.php';
-require_once __DIR__ . '/controllers/MessageController.php';
-require_once __DIR__ . '/fonction/util.php';
 
-Flight::route('GET /', function(){
-    checkRedirect('home');
+Flight::route('GET /', function (): void {
+    Flight::render('pages/home', ['user' => $_SESSION['user'] ?? null]);
 });
 
-Flight::route('GET /register', function(){
-    AuthController::showRegister(1);});
-Flight::route('GET /login', function(){
-    AuthController::showRegister(2);});
-Flight::route('GET /home', function () {
-    checkRedirect('home');
+Flight::route('GET /inscription', [AuthController::class, 'showRegister']);
+Flight::route('POST /inscription', [AuthController::class, 'register']);
+Flight::route('GET /connexion', [AuthController::class, 'showLogin']);
+Flight::route('POST /connexion', [AuthController::class, 'login']);
+Flight::route('POST /deconnexion', [AuthController::class, 'logout']);
+
+Flight::route('GET /client', function (): void {
+    Auth::requireRole('client');
+    Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace client']);
 });
 
-Flight::route('GET /message', function(){
-    MessageController::showMessage();
+Flight::route('GET /chauffeur', function (): void {
+    Auth::requireRole('chauffeur');
+    Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace chauffeur']);
 });
-Flight::route('POST /register', function(){
-    AuthController::postRegister(1);});
-Flight::route('POST /login', function(){
-    AuthController::postRegister(2);});
-Flight::route('POST /api/validate/register', function(){
-    AuthController::validateRegisterAjax(1);});
-Flight::route('GET /logout',function(){
-    logout();
-});
-Flight::route('POST /sendMessage', function(){
-    MessageController::sendMessage();
+
+Flight::route('GET /admin', function (): void {
+    Auth::requireRole('administrateur');
+    Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace administrateur']);
 });

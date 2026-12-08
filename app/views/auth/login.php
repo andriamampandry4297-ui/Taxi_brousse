@@ -1,93 +1,32 @@
 <?php
-function e($v){ return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
-function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? 'is-invalid' : ''; }
+$h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <title>Inscription</title>
-  <link rel="stylesheet" href="/css/bootstrap.min.css">
-  <?php include __DIR__ . '/../partials/head-assets.php'; ?> 
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connexion — Taxi-brousse</title>
+    <style>
+        body{font:16px/1.5 system-ui,sans-serif;background:#f4f7f5;color:#17352b;margin:0;padding:2rem}
+        main{max-width:30rem;margin:4rem auto;background:white;padding:2rem;border-radius:1rem;box-shadow:0 8px 30px #17352b14}
+        label{display:block;margin-top:1rem;font-weight:600}input{box-sizing:border-box;width:100%;padding:.7rem;margin-top:.3rem;border:1px solid #b9c9c1;border-radius:.45rem}
+        button{margin-top:1.5rem;padding:.75rem 1rem;border:0;border-radius:.45rem;background:#176b4b;color:white;font-weight:700;cursor:pointer}
+        .error{color:#a32222}a{color:#176b4b}
+    </style>
 </head>
-<body class="bg-light">
-
-<div class="row g-4 mb-5" style="margin-top: 150px; margin-left: 50px; margin-right: 50px;">
-                        <div class="col-lg-8">
-                            <div class="card">
-                                <div class="card-header">
-                                    <h5 class="card-title mb-0">
-                                        Connection utilisateur
-                                    </h5>
-                                </div>
-                                <div class="card-body">
-
-                                <?php if (!empty($success)): ?>
-                                    <div class="alert alert-danger"><?= e($errors['log'] ?? '') ?></div>
-                                <?php endif; ?>
-
-                                    <form x-data="contactForm()" method="post" action="/login" novalidate>
-                                        <div class="row g-3">
-                                            <div class="col-md-6">
-                                                <div class="form-group floating-label">
-                                                    <input type="text" class="form-control <?= cls_invalid($errors,'prenom') ?>" value="<?= e($values['prenom'] ?? '') ?>" name="prenom" >
-                                                    <label class="form-label">Prenom</label>
-                                                    <div class="invalid-feedback" id="prenomError"><?= e($errors['prenom'] ?? '') ?></div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12">
-                                                <div class="form-group floating-label">
-                                                    <input type="email" class="form-control <?= cls_invalid($errors,'email') ?>" value="<?= e($values['email'] ?? '') ?>" name="email">
-                                                    <label class="form-label">Email Address</label>
-                                                    <div class="invalid-feedback" id="emailError"><?= e($errors['email'] ?? '') ?></div>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group floating-label">
-                                                    <input type="password" class="form-control <?= cls_invalid($errors,'password') ?>" name="password" >
-                                                    <label class="form-label">Mot de Passe</label>
-                                                    <div class="invalid-feedback" id="passwordError"><?= e($errors['password'] ?? '') ?></div>
-                                                </div>
-                                            </div>
-                            
-                                        </div>
-                                        <button class="btn btn-primary w-100" type="submit">Se connecter</button>
-                                    </form>
-                                    <script src="/flight-mvc-validation-skeleton/public/js/validation-ajax.js" defer></script>
-                                </div>
-                            </div>
-                             
-                        </div>
-
-                        <div class="col-lg-4">
-                            <div class="card h-100">
-                                <div class="card-body">
-                                    <h6 class="card-title">Contact Information</h6>
-                                    <div class="d-flex align-items-center mb-3">
-                                        <i class="bi bi-geo-alt text-primary me-3"></i>
-                                        <div>
-                                            <strong>Address</strong><br>
-                                            <small class="text-muted">123 Business St, Suite 100<br>City, State 12345</small>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center mb-3">
-                                        <i class="bi bi-telephone text-primary me-3"></i>
-                                        <div>
-                                            <strong>Phone</strong><br>
-                                            <small class="text-muted">+1 (555) 123-4567</small>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center">
-                                        <i class="bi bi-envelope text-primary me-3"></i>
-                                        <div>
-                                            <strong>Email</strong><br>
-                                            <small class="text-muted">support@company.com</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-<?php include __DIR__ . '/../partials/scripts.php'; ?>
-</body>
-
+<body><main>
+    <p><a href="/">← Accueil Taxi-brousse</a></p>
+    <h1>Connexion</h1>
+    <form method="post" action="/connexion">
+        <input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>">
+        <?php if (isset($errors['_global'])): ?><p class="error" role="alert"><?= $h($errors['_global']) ?></p><?php endif; ?>
+        <label for="email">Adresse e-mail</label>
+        <input id="email" name="email" type="email" autocomplete="username" required value="<?= $h($values['email']) ?>">
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Se connecter</button>
+    </form>
+    <p>Pas encore de compte ? <a href="/inscription">Créer un compte client</a></p>
+</main></body>
+</html>
