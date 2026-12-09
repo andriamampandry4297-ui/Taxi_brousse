@@ -1,0 +1,271 @@
+<?php
+
+final class Voyage
+{
+    private const STATUSES = ['programme', 'annule', 'termine'];
+
+    public function __construct(private PDO $db)
+    {
+    }
+
+    public function countFiltered(array $filters): int
+    {
+        [$where, $parameters] = $this->filterCondition($filters);
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM voyages v' . $where);
+        $stmt->execute($parameters);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function getFilteredPage(
+        array $filters,
+        string $sortKey,
+        string $direction,
+        int $limit,
+        int $offset
+    ): array {
+        $sortColumns = [
+            'date_depart' => 'v.date_depart',
+            'heure_depart' => 'v.heure_depart',
+            'statut' => 'v.statut',
+            'prix' => 'v.prix',
+        ];
+        $sortColumn = $sortColumns[$sortKey] ?? 'v.date_depart';
+        $sortDirection = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
+        [$where, $parameters] = $this->filterCondition($filters);
+        $stmt = $this->db->prepare(
+            'SELECT v.id, v.date_depart, v.heure_depart, v.prix, v.statut, '
+            . 't.duree_estimee_min, depart.nom AS depart_nom, depart.ville AS depart_ville, '
+            . 'arrivee.nom AS arrivee_nom, arrivee.ville AS arrivee_ville, '
+            . 've.immatriculation, u.nom AS chauffeur_nom '
+            . 'FROM voyages v '
+            . 'JOIN trajets t ON t.id = v.id_trajet '
+            . 'JOIN gares depart ON depart.id = t.gare_depart '
+            . 'JOIN gares arrivee ON arrivee.id = t.gare_arrivee '
+            . 'JOIN vehicules ve ON ve.id = v.id_vehicule '
+            . 'JOIN chauffeurs ch ON ch.id = v.id_chauffeur '
+            . 'JOIN utilisateurs u ON u.id = ch.id_utilisateur'
+            . $where
+            . ' ORDER BY ' . $sortColumn . ' ' . $sortDirection . ', v.id DESC'
+            . ' LIMIT :limit OFFSET :offset'
+        );
+        foreach ($parameters as $name => $value) {
+            $stmt->bindValue($name, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':limit', max(1, $limit), PDO::PARAM_INT);
+        $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getById(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, id_trajet, id_vehicule, id_chauffeur, date_depart, heure_depart, prix, statut '
+            . 'FROM voyages WHERE id = :id'
+        );
+        $stmt->execute(['id' => $id]);
+        $voyage = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $voyage ?: null;
+    }
+
+    public function getAvailableForBooking(): array
+    {
+        return $this->db->query(
+            'SELECT vv.id, vv.date_depart, vv.heure_depart, vv.prix, vv.ville_depart, '
+            . 'vv.gare_depart_nom, vv.ville_arrivee, vv.gare_arrivee_nom, vv.immatriculation, '
+            . 'vv.capacite, vv.places_libres, t.duree_estimee_min '
+            . 'FROM v_voyages vv JOIN trajets t ON t.id = vv.id_trajet '
+            . "WHERE vv.statut = 'programme' AND vv.places_libres > 0 "
+            . "AND datetime(vv.date_depart || ' ' || vv.heure_depart) > datetime('now', 'localtime') "
+            . 'ORDER BY vv.date_depart, vv.heure_depart'
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function create(array $values, int $createdBy): string
+    {
+        return $this->save($values, $createdBy, null);
+    }
+
+    public function update(int $id, array $values): string
+    {
+        return $this->save($values, null, $id);
+    }
+
+    public function cancel(int $id): ?array
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare('SELECT statut FROM voyages WHERE id = :id');
+            $stmt->execute(['id' => $id]);
+            $status = $stmt->fetchColumn();
+            if ($status === false) {
+                $this->db->rollBack();
+                return null;
+            }
+            if ($status !== 'programme') {
+                $this->db->rollBack();
+                return ['cancelled' => false, 'reservations_cancelled' => 0];
+            }
+
+            $stmt = $this->db->prepare(
+                "UPDATE voyages SET statut = 'annule' WHERE id = :id AND statut = 'programme'"
+            );
+            $stmt->execute(['id' => $id]);
+
+            $stmt = $this->db->prepare(
+                "UPDATE reservations SET statut = 'annulee', annulee_le = :cancelled_at "
+                . "WHERE id_voyage = :id AND statut IN ('en_attente', 'confirmee')"
+            );
+            $stmt->execute([
+                'cancelled_at' => date('Y-m-d H:i:s'),
+                'id' => $id,
+            ]);
+            $reservationCount = $stmt->rowCount();
+            $this->db->commit();
+
+            return ['cancelled' => true, 'reservations_cancelled' => $reservationCount];
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    private function save(array $values, ?int $createdBy, ?int $id): string
+    {
+        $this->db->beginTransaction();
+        try {
+            $issue = $this->scheduleIssue($values, $id);
+            if ($issue !== null) {
+                $this->db->rollBack();
+                return $issue;
+            }
+
+            if ($id === null) {
+                $stmt = $this->db->prepare(
+                    'INSERT INTO voyages '
+                    . '(id_trajet, id_vehicule, id_chauffeur, date_depart, heure_depart, prix, cree_par) '
+                    . 'VALUES (:trajet, :vehicule, :chauffeur, :date, :heure, :prix, :created_by)'
+                );
+                $stmt->execute([
+                    'trajet' => $values['id_trajet'],
+                    'vehicule' => $values['id_vehicule'],
+                    'chauffeur' => $values['id_chauffeur'],
+                    'date' => $values['date_depart'],
+                    'heure' => $values['heure_depart'],
+                    'prix' => $values['prix'],
+                    'created_by' => $createdBy,
+                ]);
+            } else {
+                $stmt = $this->db->prepare(
+                    'UPDATE voyages SET id_trajet = :trajet, id_vehicule = :vehicule, '
+                    . 'id_chauffeur = :chauffeur, date_depart = :date, heure_depart = :heure, '
+                    . 'prix = :prix WHERE id = :id'
+                );
+                $stmt->execute([
+                    'trajet' => $values['id_trajet'],
+                    'vehicule' => $values['id_vehicule'],
+                    'chauffeur' => $values['id_chauffeur'],
+                    'date' => $values['date_depart'],
+                    'heure' => $values['heure_depart'],
+                    'prix' => $values['prix'],
+                    'id' => $id,
+                ]);
+            }
+            $this->db->commit();
+
+            return 'saved';
+        } catch (PDOException $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if (str_contains($exception->getMessage(), 'UNIQUE constraint failed: voyages.')) {
+                return 'resource_busy';
+            }
+            throw $exception;
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    private function scheduleIssue(array $values, ?int $exceptId): ?string
+    {
+        $stmt = $this->db->prepare(
+            'SELECT t.duree_estimee_min, ve.statut AS vehicule_statut, u.actif AS chauffeur_actif '
+            . 'FROM trajets t '
+            . 'JOIN vehicules ve ON ve.id = :vehicule_id '
+            . 'JOIN chauffeurs ch ON ch.id = :chauffeur_id '
+            . 'JOIN utilisateurs u ON u.id = ch.id_utilisateur '
+            . 'WHERE t.id = :trajet_id'
+        );
+        $stmt->execute([
+            'vehicule_id' => $values['id_vehicule'],
+            'chauffeur_id' => $values['id_chauffeur'],
+            'trajet_id' => $values['id_trajet'],
+        ]);
+        $resources = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$resources) {
+            return 'invalid_selection';
+        }
+        if ($resources['duree_estimee_min'] === null) {
+            return 'duration_missing';
+        }
+        if ($resources['vehicule_statut'] !== 'disponible') {
+            return 'vehicle_unavailable';
+        }
+        if ((int) $resources['chauffeur_actif'] !== 1) {
+            return 'driver_unavailable';
+        }
+
+        $start = $values['date_depart'] . ' ' . $values['heure_depart'];
+        $sql = 'SELECT 1 FROM voyages v '
+            . 'JOIN trajets t ON t.id = v.id_trajet '
+            . "WHERE v.statut = 'programme' "
+            . 'AND (v.id_vehicule = :vehicule_id OR v.id_chauffeur = :chauffeur_id) '
+            . "AND datetime(:candidate_start) < datetime(v.date_depart || ' ' || v.heure_depart, "
+            . "'+' || t.duree_estimee_min || ' minutes') "
+            . "AND datetime(v.date_depart || ' ' || v.heure_depart) < datetime(:candidate_start, "
+            . "'+' || :duration || ' minutes')";
+        $parameters = [
+            'vehicule_id' => $values['id_vehicule'],
+            'chauffeur_id' => $values['id_chauffeur'],
+            'candidate_start' => $start,
+            'duration' => (int) $resources['duree_estimee_min'],
+        ];
+        if ($exceptId !== null) {
+            $sql .= ' AND v.id != :except_id';
+            $parameters['except_id'] = $exceptId;
+        }
+        $stmt = $this->db->prepare($sql . ' LIMIT 1');
+        $stmt->execute($parameters);
+
+        return $stmt->fetchColumn() !== false ? 'resource_busy' : null;
+    }
+
+    private function filterCondition(array $filters): array
+    {
+        $conditions = [];
+        $parameters = [];
+        if (($filters['date'] ?? '') !== '') {
+            $conditions[] = 'v.date_depart = :date';
+            $parameters['date'] = $filters['date'];
+        }
+        if (in_array($filters['statut'] ?? '', self::STATUSES, true)) {
+            $conditions[] = 'v.statut = :status';
+            $parameters['status'] = $filters['statut'];
+        }
+        if ((int) ($filters['id_trajet'] ?? 0) > 0) {
+            $conditions[] = 'v.id_trajet = :trajet_id';
+            $parameters['trajet_id'] = (int) $filters['id_trajet'];
+        }
+
+        return [$conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions), $parameters];
+    }
+}

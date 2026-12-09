@@ -23,6 +23,7 @@ $pageUrl = static function (int $targetPage) use ($search, $sortKey, $direction)
         input,select{padding:.6rem;border:1px solid #b9c9c1;border-radius:.4rem}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.75rem;border-bottom:1px solid #e1e9e5}
         .pagination{display:flex;gap:1rem;align-items:center;margin-top:1.5rem}.empty{padding:1.5rem;background:#f4f7f5;border-radius:.5rem}
     </style>
+    <link rel="stylesheet" href="/css/app.css">
 </head>
 <body><main>
     <p><a href="/admin">← Espace administrateur</a></p>

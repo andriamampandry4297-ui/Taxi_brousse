@@ -8,6 +8,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Client #<?= (int) $client['id'] ?> — Administration Taxi-brousse</title>
     <style>body{font:16px/1.5 system-ui,sans-serif;background:#f4f7f5;color:#17352b;margin:0;padding:2rem}main{max-width:52rem;margin:1rem auto;background:white;padding:2rem;border-radius:1rem}a{color:#176b4b}dt{font-weight:700;margin-top:.75rem}.success{padding:1rem;background:#e6f5ec;color:#145a37;border-radius:.5rem}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.65rem;border-bottom:1px solid #e1e9e5}</style>
+    <link rel="stylesheet" href="/css/app.css">
 </head>
 <body><main>
     <p><a href="/admin/clients">← Liste des clients</a></p>

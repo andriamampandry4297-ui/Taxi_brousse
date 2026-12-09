@@ -43,7 +43,8 @@ final class Auth
             exit;
         }
         if (($user['role'] ?? '') !== $role) {
-            Flight::redirect(self::homeForRole((string) ($user['role'] ?? '')));
+            http_response_code(403);
+            Flight::render('errors/403');
             exit;
         }
     }

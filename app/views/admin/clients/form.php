@@ -16,6 +16,7 @@ $action = $isEdit ? '/admin/clients/' . (int) $clientId . '/modifier' : '/admin/
         button{margin-top:1.5rem;padding:.75rem 1rem;border:0;border-radius:.45rem;background:#176b4b;color:white;font-weight:700;cursor:pointer}
         a{color:#176b4b}.error{color:#a32222}
     </style>
+    <link rel="stylesheet" href="/css/app.css">
 </head>
 <body><main>
     <p><a href="/admin/clients">← Liste des clients</a></p>
@@ -25,6 +26,7 @@ $action = $isEdit ? '/admin/clients/' . (int) $clientId . '/modifier' : '/admin/
     <?php endif; ?>
     <form method="post" action="<?= $h($action) ?>">
         <input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>">
+        <input type="hidden" name="_submission_token" value="<?= $h($submissionToken) ?>">
         <label for="nom">Nom</label>
         <input id="nom" name="nom" autocomplete="family-name" required minlength="2" maxlength="80" value="<?= $h($values['nom']) ?>">
         <?php if (isset($errors['nom'])): ?><p class="error" role="alert"><?= $h($errors['nom']) ?></p><?php endif; ?>

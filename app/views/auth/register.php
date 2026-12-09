@@ -14,6 +14,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
         button{margin-top:1.5rem;padding:.75rem 1rem;border:0;border-radius:.45rem;background:#176b4b;color:white;font-weight:700;cursor:pointer}
         .error{color:#a32222;margin:.2rem 0 0}.links{margin-top:1rem}a{color:#176b4b}
     </style>
+    <link rel="stylesheet" href="/css/app.css">
 </head>
 <body><main>
     <p><a href="/">← Accueil Taxi-brousse</a></p>

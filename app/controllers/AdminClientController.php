@@ -6,15 +6,10 @@ final class AdminClientController
 
     public static function index(): void
     {
-        $pdo = Flight::db();
+        $clientModel = self::clientModel();
         $search = trim((string) ($_GET['q'] ?? ''));
-        $sortColumns = [
-            'nom' => 'nom',
-            'prenom' => 'prenom',
-            'telephone' => 'telephone',
-        ];
         $sortKey = (string) ($_GET['tri'] ?? 'nom');
-        if (!isset($sortColumns[$sortKey])) {
+        if (!in_array($sortKey, ['nom', 'prenom', 'telephone'], true)) {
             $sortKey = 'nom';
         }
         $direction = strtoupper((string) ($_GET['sens'] ?? 'ASC')) === 'DESC' ? 'DESC' : 'ASC';
@@ -23,34 +18,23 @@ final class AdminClientController
         ]);
         $page = $page === false ? 1 : $page;
 
-        $where = ' FROM clients WHERE supprime_le IS NULL';
-        $params = [];
-        if ($search !== '') {
-            $where .= ' AND (nom LIKE :q_nom OR prenom LIKE :q_prenom OR telephone LIKE :q_tel)';
-            $like = '%' . $search . '%';
-            $params = ['q_nom' => $like, 'q_prenom' => $like, 'q_tel' => $like];
-        }
-
-        $countStmt = $pdo->prepare('SELECT COUNT(*)' . $where);
-        $countStmt->execute($params);
-        $total = (int) $countStmt->fetchColumn();
+        $total = $clientModel->countActive($search);
         $totalPages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * self::PER_PAGE;
-
-        // Le nom de colonne et le sens viennent uniquement des listes autorisées ci-dessus.
-        $sql = 'SELECT id, id_utilisateur, nom, prenom, telephone, cree_le' . $where
-            . ' ORDER BY ' . $sortColumns[$sortKey] . ' ' . $direction . ', id ASC'
-            . ' LIMIT ' . self::PER_PAGE . ' OFFSET ' . $offset;
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($params);
 
         $flash = $_SESSION['flash'] ?? null;
         $flashType = $_SESSION['flash_type'] ?? 'success';
         unset($_SESSION['flash'], $_SESSION['flash_type']);
 
         Flight::render('admin/clients/index', [
-            'clients' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+            'clients' => $clientModel->getActivePage(
+                $search,
+                $sortKey,
+                $direction,
+                self::PER_PAGE,
+                $offset
+            ),
             'search' => $search,
             'sortKey' => $sortKey,
             'direction' => $direction,
@@ -70,23 +54,11 @@ final class AdminClientController
             return;
         }
 
-        $stmt = Flight::db()->prepare(
-            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, r.statut, '
-            . 'v.date_depart, v.heure_depart, g1.ville AS ville_depart, g2.ville AS ville_arrivee '
-            . 'FROM reservations r '
-            . 'LEFT JOIN voyages v ON v.id = r.id_voyage '
-            . 'LEFT JOIN trajets t ON t.id = v.id_trajet '
-            . 'LEFT JOIN gares g1 ON g1.id = t.gare_depart '
-            . 'LEFT JOIN gares g2 ON g2.id = t.gare_arrivee '
-            . 'WHERE r.id_client = :client_id ORDER BY r.date_reservation DESC, r.id DESC'
-        );
-        $stmt->execute(['client_id' => $id]);
-
         $flash = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
         Flight::render('admin/clients/show', [
             'client' => $client,
-            'reservations' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+            'reservations' => self::clientModel()->getReservations($id),
             'flash' => $flash,
         ]);
     }
@@ -99,6 +71,11 @@ final class AdminClientController
     public static function store(): void
     {
         Csrf::verifyPost();
+        if (!self::consumeSubmissionToken('create')) {
+            self::redirectAfterDuplicateSubmission();
+            return;
+        }
+
         $values = self::submittedValues();
         $errors = self::validate($values);
         if ($errors !== []) {
@@ -106,17 +83,7 @@ final class AdminClientController
             return;
         }
 
-        $stmt = Flight::db()->prepare(
-            'INSERT INTO clients (id_utilisateur, nom, prenom, telephone) '
-            . 'VALUES (NULL, :nom, :prenom, :telephone)'
-        );
-        $stmt->execute([
-            'nom' => $values['nom'],
-            'prenom' => $values['prenom'] === '' ? null : $values['prenom'],
-            'telephone' => $values['telephone'],
-        ]);
-
-        $clientId = (int) Flight::db()->lastInsertId();
+        $clientId = self::clientModel()->create($values);
         $_SESSION['flash'] = 'Le client a été créé.';
         Flight::redirect('/admin/clients/' . $clientId);
     }
@@ -138,6 +105,11 @@ final class AdminClientController
     public static function update(int $id): void
     {
         Csrf::verifyPost();
+        if (!self::consumeSubmissionToken('edit:' . $id)) {
+            self::redirectAfterDuplicateSubmission();
+            return;
+        }
+
         $client = self::findActive($id);
         if ($client === null) {
             self::notFound();
@@ -158,32 +130,11 @@ final class AdminClientController
             return;
         }
 
-        // Une modification du profil conserve le compte lié et son état de connexion.
-        $pdo = Flight::db();
-        $pdo->beginTransaction();
-        try {
-            $stmt = $pdo->prepare(
-                'UPDATE clients SET nom = :nom, prenom = :prenom, telephone = :telephone '
-                . 'WHERE id = :id AND supprime_le IS NULL'
-            );
-            $stmt->execute([
-                'nom' => $values['nom'],
-                'prenom' => $values['prenom'] === '' ? null : $values['prenom'],
-                'telephone' => $values['telephone'],
-                'id' => $id,
-            ]);
-
-            if ($client['id_utilisateur'] !== null) {
-                $stmt = $pdo->prepare('UPDATE utilisateurs SET nom = :nom WHERE id = :id');
-                $stmt->execute(['nom' => $values['nom'], 'id' => $client['id_utilisateur']]);
-            }
-            $pdo->commit();
-        } catch (Throwable $exception) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $exception;
-        }
+        self::clientModel()->update(
+            $id,
+            $values,
+            $client['id_utilisateur'] === null ? null : (int) $client['id_utilisateur']
+        );
 
         $_SESSION['flash'] = 'Les informations du client ont été mises à jour.';
         Flight::redirect('/admin/clients/' . $id);
@@ -201,48 +152,33 @@ final class AdminClientController
         unset($_SESSION['flash']);
         Flight::render('admin/clients/delete', [
             'client' => $client,
-            'hasUpcomingReservation' => self::hasUpcomingReservation(Flight::db(), $id),
+            'hasUpcomingReservation' => self::clientModel()->hasUpcomingReservation($id),
             'flash' => $flash,
             'csrfToken' => Csrf::token(),
+            'submissionToken' => self::createSubmissionToken('delete:' . $id),
         ]);
     }
 
     public static function delete(int $id): void
     {
         Csrf::verifyPost();
-        $pdo = Flight::db();
+        if (!self::consumeSubmissionToken('delete:' . $id)) {
+            self::redirectAfterDuplicateSubmission();
+            return;
+        }
+
         $client = self::findActive($id);
         if ($client === null) {
             self::notFound();
             return;
         }
 
-        $pdo->beginTransaction();
-        try {
-            if (self::hasUpcomingReservation($pdo, $id)) {
-                $pdo->rollBack();
-                $_SESSION['flash'] = 'Suppression refusée : ce client a une réservation à venir.';
-                $_SESSION['flash_type'] = 'error';
-                Flight::redirect('/admin/clients/' . $id . '/supprimer');
-                return;
-            }
-
-            $stmt = $pdo->prepare(
-                'UPDATE clients SET supprime_le = :deleted_at '
-                . 'WHERE id = :id AND supprime_le IS NULL'
-            );
-            $stmt->execute(['deleted_at' => date('Y-m-d H:i:s'), 'id' => $id]);
-
-            if ($client['id_utilisateur'] !== null) {
-                $stmt = $pdo->prepare('UPDATE utilisateurs SET actif = 0 WHERE id = :id');
-                $stmt->execute(['id' => $client['id_utilisateur']]);
-            }
-            $pdo->commit();
-        } catch (Throwable $exception) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $exception;
+        $userId = $client['id_utilisateur'] === null ? null : (int) $client['id_utilisateur'];
+        if (!self::clientModel()->softDelete($id, $userId)) {
+            $_SESSION['flash'] = 'Suppression refusée : ce client a une réservation à venir.';
+            $_SESSION['flash_type'] = 'error';
+            Flight::redirect('/admin/clients/' . $id . '/supprimer');
+            return;
         }
 
         $_SESSION['flash'] = 'Le client a été supprimé. Son historique est conservé.';
@@ -252,37 +188,13 @@ final class AdminClientController
 
     private static function findActive(int $id): ?array
     {
-        $stmt = Flight::db()->prepare(
-            'SELECT id, id_utilisateur, nom, prenom, telephone, cree_le '
-            . 'FROM clients WHERE id = :id AND supprime_le IS NULL LIMIT 1'
-        );
-        $stmt->execute(['id' => $id]);
-        $client = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $client ?: null;
+        return self::clientModel()->getActiveById($id);
     }
 
     public static function notFound(): void
     {
         Flight::response()->status(404);
         Flight::render('errors/404', ['message' => 'Ce client est introuvable.']);
-    }
-
-    private static function hasUpcomingReservation(PDO $pdo, int $clientId): bool
-    {
-        $stmt = $pdo->prepare(
-            "SELECT 1 FROM reservations r "
-            . "JOIN voyages v ON v.id = r.id_voyage "
-            . "WHERE r.id_client = :client_id "
-            . "AND r.statut IN ('en_attente', 'confirmee') "
-            . "AND v.statut = 'programme' "
-            . "AND datetime(v.date_depart || ' ' || v.heure_depart) > :now "
-            . 'LIMIT 1'
-        );
-        $stmt->execute([
-            'client_id' => $clientId,
-            'now' => date('Y-m-d H:i:s'),
-        ]);
-        return $stmt->fetchColumn() !== false;
     }
 
     private static function emptyValues(): array
@@ -335,6 +247,7 @@ final class AdminClientController
         ?int $id = null,
         bool $accountLinked = false
     ): void {
+        $scope = $mode === 'edit' ? 'edit:' . $id : 'create';
         Flight::render($view, [
             'values' => $values,
             'errors' => $errors,
@@ -342,6 +255,48 @@ final class AdminClientController
             'clientId' => $id,
             'accountLinked' => $accountLinked,
             'csrfToken' => Csrf::token(),
+            'submissionToken' => self::createSubmissionToken($scope),
         ]);
+    }
+
+    private static function clientModel(): Client
+    {
+        return new Client(Flight::db());
+    }
+
+    private static function createSubmissionToken(string $scope): string
+    {
+        $token = bin2hex(random_bytes(32));
+        $tokens = $_SESSION['_admin_client_submission_tokens'] ?? [];
+        $tokens[$token] = $scope;
+        if (count($tokens) > 20) {
+            $tokens = array_slice($tokens, -20, null, true);
+        }
+        $_SESSION['_admin_client_submission_tokens'] = $tokens;
+        return $token;
+    }
+
+    private static function consumeSubmissionToken(string $scope): bool
+    {
+        $token = $_POST['_submission_token'] ?? null;
+        $tokens = $_SESSION['_admin_client_submission_tokens'] ?? [];
+        if (!is_string($token) || ($tokens[$token] ?? null) !== $scope) {
+            return false;
+        }
+
+        unset($tokens[$token]);
+        if ($tokens === []) {
+            unset($_SESSION['_admin_client_submission_tokens']);
+        } else {
+            $_SESSION['_admin_client_submission_tokens'] = $tokens;
+        }
+        return true;
+    }
+
+    private static function redirectAfterDuplicateSubmission(): void
+    {
+        $_SESSION['flash'] = 'Cette soumission a déjà été traitée. Aucune modification supplémentaire n’a été effectuée.';
+        $_SESSION['flash_type'] = 'success';
+        Flight::redirect('/admin/clients');
     }
 }

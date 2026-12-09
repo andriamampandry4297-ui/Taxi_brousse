@@ -14,6 +14,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
         a{color:#176b4b}button{padding:.7rem 1rem;border:0;border-radius:.45rem;background:#a32222;color:white;font-weight:700;cursor:pointer}
         .actions{display:flex;gap:1rem;align-items:center;margin-top:1.5rem}
     </style>
+    <link rel="stylesheet" href="/css/app.css">
 </head>
 <body><main>
     <p><a href="/admin/clients/<?= (int) $client['id'] ?>">← Retour à la fiche</a></p>
@@ -31,6 +32,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
     <?php else: ?>
         <form method="post" action="/admin/clients/<?= (int) $client['id'] ?>/supprimer">
             <input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>">
+            <input type="hidden" name="_submission_token" value="<?= $h($submissionToken) ?>">
             <div class="actions">
                 <button type="submit">Oui, supprimer ce client</button>
                 <a href="/admin/clients/<?= (int) $client['id'] ?>">Annuler</a>
