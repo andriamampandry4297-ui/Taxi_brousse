@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Taxi-brousse</title>
+<style>
+:root{--ink:#14261f;--muted:#5d7068;--line:#dde6e1;--bg:#eef3f0;--card:#fff;--side:#0f3d32;--brand:#147d66;--brand-soft:#e3f2ed;--sun:#f2b134;--warn:#b86a00;--warn-soft:#fff1d9;--danger:#b42332;--danger-soft:#fde8e7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Bricolage Grotesque","Segoe UI",system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+/* ---- Sidebar ---- */
+.sidebar{position:fixed;inset:0 auto 0 0;width:250px;background:var(--side);color:#fff;display:flex;flex-direction:column;padding:1.1rem;z-index:20;transition:transform .2s}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.2rem;margin-bottom:1.6rem}
+.brand i{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--sun);color:var(--side);font-style:normal}
+.menu{display:flex;flex-direction:column;gap:.2rem;flex:1}
+.menu small{margin:1rem .8rem .3rem;color:#8fb5a8;font-size:.8rem}
+.menu a{display:flex;gap:.7rem;align-items:center;padding:.6rem .8rem;border-radius:.7rem;color:#cfe6de;border-left:4px solid transparent}
+.menu a:hover{background:rgb(255 255 255/8%)}
+.menu a.on{background:#fff;color:var(--side);font-weight:600;border-left-color:var(--sun)}
+.menu svg{width:18px;height:18px;flex:none}
+.me{border-top:1px solid rgb(255 255 255/18%);padding-top:.9rem;display:grid;gap:.6rem}
+.me b{display:block}.me span{color:#8fb5a8;font-size:.85rem}
+.me button{background:rgb(255 255 255/12%);color:#fff;border:0;padding:.5rem;border-radius:.6rem}
+.role{display:flex;background:rgb(0 0 0/25%);border-radius:.7rem;padding:3px;margin-bottom:1rem}
+.role button{flex:1;border:0;background:none;color:#cfe6de;padding:.35rem;border-radius:.5rem;font-size:.85rem}
+.role button.on{background:var(--sun);color:var(--side);font-weight:700}
+.burger{display:none;position:fixed;top:.7rem;left:.7rem;z-index:30;background:var(--side);color:#fff;border:0;border-radius:.6rem;padding:.4rem .8rem;font-size:1.2rem}
+
+/* ---- Contenu ---- */
+.content{margin-left:250px;padding:clamp(1rem,3vw,2.2rem);max-width:1100px}
+h1{font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.15;margin:0 0 .3rem;letter-spacing:-.03em}
+.lead{color:var(--muted);margin:0 0 1.6rem}
+.steps{display:flex;gap:.5rem;margin-bottom:1.6rem;flex-wrap:wrap}
+.steps span{padding:.35rem .9rem;border-radius:2rem;background:#fff;border:1px solid var(--line);color:var(--muted);font-size:.9rem}
+.steps span.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.steps span.done{background:var(--brand-soft);border-color:var(--brand-soft);color:var(--brand)}
+.back{display:inline-block;margin-bottom:1rem;color:var(--brand);font-weight:600;background:none;border:0;padding:0}
+
+/* Étape 1 : trajets */
+.routes{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1rem}
+.route{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.2rem;text-align:left;display:grid;gap:.9rem;transition:border-color .15s,transform .15s}
+.route:hover{border-color:var(--brand);transform:translateY(-2px)}
+.cities{display:flex;align-items:center;gap:.6rem;font-size:1.3rem;font-weight:700;letter-spacing:-.02em}
+.cities em{flex:1;height:0;border-top:2px dashed var(--sun);position:relative;min-width:24px}
+.cities em::after{content:"";position:absolute;right:-2px;top:-6px;border:5px solid transparent;border-left:8px solid var(--sun)}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.92rem}
+.meta b{color:var(--ink)}
+
+/* Étape 2 : date + heure */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.3rem}
+.chips{display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.4rem;margin-bottom:1.2rem}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:.8rem;padding:.5rem .9rem;text-align:center;line-height:1.25}
+.chip small{display:block;color:var(--muted)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}.chip.on small{color:#b9cbc3}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.9rem}
+.slot{position:relative;background:#fff;border:1px solid var(--line);border-left:6px solid var(--brand);border-radius:.8rem;padding:.8rem 1rem .8rem 1rem;text-align:left;display:grid;gap:.1rem}
+.slot::after{content:"";position:absolute;right:38%;top:0;bottom:0;border-right:2px dotted var(--line)}
+.slot b{font-size:1.5rem;letter-spacing:-.02em;line-height:1.1}
+.slot small{color:var(--muted)}
+.slot:hover{box-shadow:0 8px 22px rgb(20 38 31/12%)}
+.slot.low{border-left-color:var(--sun)}.slot.low small{color:var(--warn);font-weight:600}
+.slot.full{border-left-color:#c5cfca;background:#f3f6f4;color:#9aa8a1;cursor:not-allowed}.slot.full small{color:#9aa8a1}
+
+/* Étape 3 : confirmation */
+.confirm{display:grid;grid-template-columns:1.2fr 1fr;gap:1.2rem}
+.ticket{background:#fff;border:1px solid var(--line);border-radius:1.1rem;overflow:hidden}
+.ticket header{background:var(--side);color:#fff;padding:1.1rem 1.3rem;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.ticket header .cities{font-size:1.25rem}
+.ticket dl{margin:0;padding:1.1rem 1.3rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.ticket dt{color:var(--muted);font-size:.85rem}.ticket dd{margin:0;font-weight:600}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:.5rem 0 .3rem}
+.bar i{display:block;height:100%;background:var(--brand)}
+.stepper{display:flex;align-items:center;gap:1rem;margin:.8rem 0 1.2rem}
+.stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.4rem}
+.stepper button:hover{border-color:var(--brand);color:var(--brand)}
+.stepper output{font-size:2rem;font-weight:700;min-width:2ch;text-align:center}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px dashed var(--line);padding-top:1rem;margin-bottom:1.1rem}
+.total b{font-size:1.9rem;letter-spacing:-.02em}
+.btn{width:100%;border:0;border-radius:.8rem;background:var(--brand);color:#fff;padding:.85rem;font-weight:700;font-size:1.05rem}
+.btn:hover{background:#0e604f}
+.toast{display:none;margin-top:1rem;padding:.8rem 1rem;border-radius:.8rem;background:var(--brand-soft);color:#0e604f;font-weight:600}
+
+/* Admin */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem;margin-bottom:1.2rem}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:1rem;padding:1rem}
+.kpi span{color:var(--muted);font-size:.9rem}.kpi b{display:block;font-size:1.8rem;letter-spacing:-.02em}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.7rem;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500;font-size:.9rem}
+.badge{padding:.15rem .6rem;border-radius:2rem;font-size:.82rem;font-weight:600}
+.b-ok{background:var(--brand-soft);color:#0e604f}.b-low{background:var(--warn-soft);color:var(--warn)}.b-full{background:var(--danger-soft);color:var(--danger)}
+.hide{display:none!important}
+@media (max-width:860px){
+  .sidebar{transform:translateX(-100%)}.sidebar.open{transform:none}
+  .content{margin-left:0;padding-top:3.6rem}.burger{display:block}
+  .confirm{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<button class="burger" id="burger" aria-label="Menu">☰</button>
+
+<aside class="sidebar" id="side">
+  <div class="brand"><i>T</i>Taxi-brousse</div>
+  <div class="role" role="group" aria-label="Voir comme">
+    <button class="on" data-role="client">Client</button>
+    <button data-role="admin">Admin</button>
+  </div>
+  <nav class="menu" id="menu"></nav>
+  <div class="me"><div><b>Fenosoa R.</b><span id="roleLabel">Client</span></div><button>Se déconnecter</button></div>
+</aside>
+
+<main class="content">
+  <!-- ===== CLIENT ===== -->
+  <section id="client">
+    <div class="steps" id="steps"></div>
+
+    <div id="s1">
+      <h1>Où allez-vous ?</h1>
+      <p class="lead">Choisissez votre trajet. Les prochains départs s’affichent ensuite.</p>
+      <div class="routes" id="routes"></div>
+    </div>
+
+    <div id="s2" class="hide">
+      <button class="back" onclick="go(1)">← Changer de trajet</button>
+      <h1 id="s2title"></h1>
+      <p class="lead">Choisissez le jour, puis l’heure de départ.</p>
+      <div class="panel">
+        <div class="chips" id="chips"></div>
+        <div class="slots" id="slots"></div>
+      </div>
+    </div>
+
+    <div id="s3" class="hide">
+      <button class="back" onclick="go(2)">← Changer d’horaire</button>
+      <h1>Combien de places ?</h1>
+      <p class="lead">Vérifiez le voyage, puis confirmez votre réservation.</p>
+      <div class="confirm">
+        <div class="ticket">
+          <header><div class="cities" id="tc"></div><span id="tprice"></span></header>
+          <dl>
+            <div><dt>Date</dt><dd id="td"></dd></div>
+            <div><dt>Départ</dt><dd id="th"></dd></div>
+            <div><dt>Gare de départ</dt><dd id="tg1"></dd></div>
+            <div><dt>Gare d’arrivée</dt><dd id="tg2"></dd></div>
+            <div style="grid-column:1/-1"><dt>Places libres</dt>
+              <dd id="tfree"></dd><div class="bar"><i id="tbar"></i></div></div>
+          </dl>
+        </div>
+        <div class="panel">
+          <b>Nombre de places</b>
+          <div class="stepper"><button id="minus" aria-label="Moins">−</button><output id="n">1</output><button id="plus" aria-label="Plus">+</button></div>
+          <div class="total"><span>Total à payer</span><b id="total"></b></div>
+          <button class="btn" id="book">Réserver</button>
+          <div class="toast" id="toast">Réservation enregistrée. Elle apparaît dans « Mes réservations ».</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="mine" class="hide">
+      <h1>Mes réservations</h1>
+      <p class="lead">Retrouvez vos voyages et annulez si besoin.</p>
+      <div class="panel"><table>
+        <tr><th>Trajet</th><th>Départ</th><th>Places</th><th>Statut</th></tr>
+        <tr><td>Tana → Antsirabe</td><td>Sam 12/12, 06:00</td><td>2</td><td><span class="badge b-ok">Confirmée</span></td></tr>
+        <tr><td>Tamatave → Tana</td><td>Mar 15/12, 13:00</td><td>1</td><td><span class="badge b-low">En attente</span></td></tr>
+        <tr><td>Tana → Fianarantsoa</td><td>Lun 30/11, 07:30</td><td>1</td><td><span class="badge b-full">Annulée</span></td></tr>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- ===== ADMIN ===== -->
+  <section id="admin" class="hide">
+    <h1>Tableau de bord</h1>
+    <p class="lead">Ce qui se passe aujourd’hui à la coopérative.</p>
+    <div class="kpis">
+      <div class="kpi"><span>Voyages du jour</span><b>6</b></div>
+      <div class="kpi"><span>Taux de remplissage</span><b>78 %</b></div>
+      <div class="kpi"><span>Réservations (semaine)</span><b>41</b></div>
+      <div class="kpi"><span>Revenus (semaine)</span><b>1 240 000 Ar</b></div>
+    </div>
+    <div class="panel"><b>Prochains départs</b><table>
+      <tr><th>Heure</th><th>Trajet</th><th>Véhicule</th><th>Chauffeur</th><th>Places</th></tr>
+      <tr><td>06:00</td><td>Tana → Antsirabe</td><td>1234 TBA</td><td>Rado</td><td><span class="badge b-ok">8 libres</span></td></tr>
+      <tr><td>07:30</td><td>Tana → Fianarantsoa</td><td>5521 TAA</td><td>Mamy</td><td><span class="badge b-low">Peu de places</span></td></tr>
+      <tr><td>09:00</td><td>Tamatave → Tana</td><td>8810 TBC</td><td>Hery</td><td><span class="badge b-full">Complet</span></td></tr>
+    </table></div>
+  </section>
+</main>
+
+<script>
+const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const MENUS={
+  client:[['reserver','Réserver un voyage'],['mine','Mes réservations']],
+  admin:[['dash','Tableau de bord'],['Voyages'],['Réservations'],['Clients'],['__','Données de base'],['Gares'],['Trajets'],['Véhicules'],['Chauffeurs']]
+};
+const ROUTES=[
+  {id:1,a:'Tana',b:'Antsirabe',prix:20000,n:6},
+  {id:2,a:'Tana',b:'Tamatave',prix:35000,n:4},
+  {id:3,a:'Tamatave',b:'Tana',prix:35000,n:5},
+  {id:4,a:'Tana',b:'Fianarantsoa',prix:45000,n:3},
+  {id:5,a:'Antsirabe',b:'Tana',prix:20000,n:6},
+];
+const DAYS=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+const SLOTS=[['06:00',8],['09:30',2],['12:00',0],['14:00',11],['17:30',1]];
+const CAP=15;
+let state={route:null,day:0,slot:null,n:1};
+const $=id=>document.getElementById(id);
+const ar=v=>v.toLocaleString('fr-FR').replace(/\u202f/g,' ')+' Ar';
+
+function renderMenu(role,active){
+  $('menu').innerHTML=MENUS[role].map(([k,l])=> l===undefined?'' :
+    k==='__'?`<small>${l}</small>` :
+    `<a href="#" data-k="${k||l}" class="${(k||l)===active?'on':''}">${ICON}${l||k}</a>`).join('');
+}
+function fixMenu(role){
+  // entrées admin données sous forme ['Voyages'] => k = label
+  MENUS.admin=MENUS.admin.map(e=>e.length===1?[e[0],e[0]]:e);
+}
+fixMenu();
+function setRole(role){
+  document.querySelectorAll('.role button').forEach(b=>b.classList.toggle('on',b.dataset.role===role));
+  $('roleLabel').textContent=role==='client'?'Client':'Administrateur';
+  $('client').classList.toggle('hide',role!=='client');
+  $('admin').classList.toggle('hide',role!=='admin');
+  renderMenu(role,role==='client'?'reserver':'dash');
+  if(role==='client')go(1);
+}
+document.querySelectorAll('.role button').forEach(b=>b.onclick=()=>setRole(b.dataset.role));
+$('menu').onclick=e=>{
+  const a=e.target.closest('a');if(!a)return;e.preventDefault();
+  document.querySelectorAll('#menu a').forEach(x=>x.classList.toggle('on',x===a));
+  if(a.dataset.k==='mine'){showClient('mine');}
+  if(a.dataset.k==='reserver'){go(1);}
+  $('side').classList.remove('open');
+};
+$('burger').onclick=()=>$('side').classList.toggle('open');
+
+function showClient(id){['s1','s2','s3','mine'].forEach(s=>$(s).classList.toggle('hide',s!==id));
+  $('steps').classList.toggle('hide',id==='mine');}
+function steps(n){
+  $('steps').innerHTML=['1. Trajet','2. Horaire','3. Places'].map((t,i)=>
+    `<span class="${i+1===n?'on':i+1<n?'done':''}">${t}</span>`).join('');
+}
+function go(n){steps(n);showClient('s'+n);
+  document.querySelectorAll('#menu a').forEach(x=>x.classList.toggle('on',x.dataset.k==='reserver'));
+  if(n===1)drawRoutes();if(n===2)drawSlots();if(n===3)drawConfirm();window.scrollTo(0,0);}
+
+function drawRoutes(){
+  $('routes').innerHTML=ROUTES.map(r=>`<button class="route" onclick="pick(${r.id})">
+    <div class="cities">${r.a}<em></em>${r.b}</div>
+    <div class="meta"><span>dès <b>${ar(r.prix)}</b></span><span><b>${r.n}</b> départs à venir</span></div></button>`).join('');
+}
+function pick(id){state.route=ROUTES.find(r=>r.id===id);state.day=0;go(2);}
+function dayObj(i){const d=new Date();d.setDate(d.getDate()+1+i);return d;}
+function drawSlots(){
+  const r=state.route;
+  $('s2title').textContent=`${r.a} → ${r.b}`;
+  $('chips').innerHTML=[0,1,2,3,4].map(i=>{const d=dayObj(i);
+    return `<button class="chip ${i===state.day?'on':''}" onclick="state.day=${i};drawSlots()">${DAYS[d.getDay()]}<small>${d.getDate()}/${d.getMonth()+1}</small></button>`}).join('');
+  const rot=(state.day+r.id)%SLOTS.length;
+  const list=SLOTS.map((_,i)=>SLOTS[(i+rot)%SLOTS.length]).slice(0,4).sort();
+  $('slots').innerHTML=list.map(([h,f])=>{
+    if(f===0)return `<div class="slot full" aria-disabled="true"><b>${h}</b><small>Complet</small></div>`;
+    return `<button class="slot ${f<=3?'low':''}" onclick="chooseSlot('${h}',${f})"><b>${h}</b><small>${f<=3?'Peu de places · ':''}${f} libre${f>1?'s':''}</small></button>`}).join('');
+}
+function chooseSlot(h,f){state.slot={h,f};state.n=1;go(3);}
+function drawConfirm(){
+  const r=state.route,s=state.slot,d=dayObj(state.day);
+  $('tc').innerHTML=`${r.a}<em></em>${r.b}`;
+  $('tprice').textContent=ar(r.prix)+' / place';
+  $('td').textContent=`${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`;
+  $('th').textContent=s.h;
+  $('tg1').textContent=r.a==='Tana'?'Gare routière Fasan’ny Karana':'Gare centrale';
+  $('tg2').textContent=r.b==='Tana'?'Gare routière Fasan’ny Karana':'Gare centrale';
+  $('tfree').textContent=`${s.f} sur ${CAP}`;
+  $('tbar').style.width=((CAP-s.f)/CAP*100)+'%';
+  $('toast').style.display='none';$('book').disabled=false;
+  upd();
+}
+function upd(){
+  $('n').textContent=state.n;
+  $('total').textContent=ar(state.n*state.route.prix);
+  $('minus').disabled=state.n<=1;$('plus').disabled=state.n>=Math.min(10,state.slot.f);
+}
+$('minus').onclick=()=>{state.n--;upd()};
+$('plus').onclick=()=>{state.n++;upd()};
+$('book').onclick=()=>{$('toast').style.display='block';$('book').disabled=true;};
+setRole('client');
+</script>
+</body>
+</html>

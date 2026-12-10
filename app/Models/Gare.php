@@ -13,6 +13,12 @@ final class Gare
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function getCities(): array
+    {
+        return $this->db->query('SELECT DISTINCT ville FROM gares ORDER BY ville')
+            ->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     public function getById(int $id): ?array
     {
         $stmt = $this->db->prepare('SELECT id, nom, ville FROM gares WHERE id = :id');

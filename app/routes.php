@@ -1,8 +1,11 @@
 <?php
 
 Flight::route('GET /', function (): void {
-    Flight::render('pages/home', ['user' => $_SESSION['user'] ?? null]);
+    PublicVoyageController::home();
 });
+
+Flight::route('GET /voyages', [PublicVoyageController::class, 'index']);
+Flight::route('GET /voyages/@id', [PublicVoyageController::class, 'show']);
 
 Flight::route('GET /inscription', [AuthController::class, 'showRegister']);
 Flight::route('POST /inscription', [AuthController::class, 'register']);

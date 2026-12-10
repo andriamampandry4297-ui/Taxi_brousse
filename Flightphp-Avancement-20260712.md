@@ -134,9 +134,9 @@ La logique est dans `AdminClientController` et les routes dans `app/routes.php`.
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
 | Inscription | [X] | 08-12 | ETU 2 |
-| Connexion avec mot de passe haché | [ ] | … | … |
+| Connexion avec mot de passe haché | [X] | 08-12 | ETU 2 |
 | Déconnexion | [X] | 08-12 | ETU 2 |
-| Protection des pages selon le rôle | [ ] | … | … |
+| Protection des pages selon le rôle | [X] | 08-12 | ETU 2 |
 | Contrôle des droits sur chaque route | [ ] | … | … |
 
 **Test de sécurité réalisé (exemple : changer l’identifiant dans l’adresse) et résultat :**

@@ -18,6 +18,7 @@ require_once __DIR__ . '/controllers/AdminChauffeurController.php';
 require_once __DIR__ . '/controllers/AdminVoyageController.php';
 require_once __DIR__ . '/controllers/AdminReservationController.php';
 require_once __DIR__ . '/controllers/ClientReservationController.php';
+require_once __DIR__ . '/controllers/PublicVoyageController.php';
 
 Flight::register('db', 'PDO', [
     'sqlite:' . SQLITE_DATABASE,

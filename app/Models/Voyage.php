@@ -84,6 +84,67 @@ final class Voyage
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function countPublic(array $filters): int
+    {
+        [$where, $parameters] = $this->publicCondition($filters);
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM v_voyages vv JOIN trajets t ON t.id = vv.id_trajet' . $where);
+        $stmt->execute($parameters);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function getPublicPage(array $filters, string $sort, string $direction, int $limit, int $offset): array
+    {
+        $columns = ['date' => 'vv.date_depart', 'prix' => 'vv.prix', 'places' => 'vv.places_libres'];
+        $column = $columns[$sort] ?? $columns['date'];
+        $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
+        [$where, $parameters] = $this->publicCondition($filters);
+        $stmt = $this->db->prepare(
+            'SELECT vv.*, t.duree_estimee_min FROM v_voyages vv JOIN trajets t ON t.id = vv.id_trajet'
+            . $where . ' ORDER BY ' . $column . ' ' . $direction . ', vv.heure_depart ASC, vv.id DESC'
+            . ' LIMIT :limit OFFSET :offset'
+        );
+        foreach ($parameters as $name => $value) {
+            $stmt->bindValue($name, $value, PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':limit', max(1, $limit), PDO::PARAM_INT);
+        $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getPublicById(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT vv.*, t.duree_estimee_min, ve.marque, ve.modele FROM v_voyages vv '
+            . 'JOIN trajets t ON t.id = vv.id_trajet JOIN vehicules ve ON ve.id = vv.id_vehicule '
+            . "WHERE vv.id = :id AND vv.statut = 'programme' "
+            . "AND datetime(vv.date_depart || ' ' || vv.heure_depart) > datetime('now', 'localtime')"
+        );
+        $stmt->execute(['id' => $id]);
+        $voyage = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $voyage ?: null;
+    }
+
+    private function publicCondition(array $filters): array
+    {
+        $conditions = [
+            "vv.statut = 'programme'",
+            "datetime(vv.date_depart || ' ' || vv.heure_depart) > datetime('now', 'localtime')",
+        ];
+        $parameters = [];
+        foreach (['depart' => 'vv.ville_depart', 'arrivee' => 'vv.ville_arrivee'] as $key => $column) {
+            if (($filters[$key] ?? '') !== '') {
+                $conditions[] = $column . ' = :' . $key;
+                $parameters[$key] = $filters[$key];
+            }
+        }
+        if (($filters['date'] ?? '') !== '') {
+            $conditions[] = 'vv.date_depart = :date';
+            $parameters['date'] = $filters['date'];
+        }
+        return [' WHERE ' . implode(' AND ', $conditions), $parameters];
+    }
+
     public function create(array $values, int $createdBy): string
     {
         return $this->save($values, $createdBy, null);
