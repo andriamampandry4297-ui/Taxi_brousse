@@ -19,6 +19,12 @@ sqlite3 database/taxi_brousse.sqlite ".read database/schemas.sql"
 
 La commande `sqlite3` doit être installée. Elle crée le fichier `database/taxi_brousse.sqlite` et exécute le schéma. Pour réinitialiser la base, supprimer ce fichier puis relancer la commande.
 
+Pour une base existante, appliquer une seule fois la migration des demandes de réinitialisation :
+
+```sh
+sqlite3 database/taxi_brousse.sqlite ".read database/migrations/001_password_reset.sql"
+```
+
 ## Données de test
 
 Après l'initialisation du schéma, charge les données de démonstration :
@@ -46,6 +52,20 @@ php -S localhost:8000 -t public
 ```
 
 Ouvrir ensuite <http://localhost:8000>. La page d'accueil Flight confirme que l'application démarre. La connexion SQLite est configurée dans `app/config.php` et les clés étrangères sont activées à chaque requête.
+
+## Mot de passe oublié
+
+Depuis la page de connexion, le lien « Mot de passe oublié ? » permet de demander une réinitialisation. Un lien valable 30 minutes est créé, et un maximum de trois demandes par adresse est accepté par période glissante d’une heure. La réponse affichée est identique que l’adresse existe ou non.
+
+Le jeton aléatoire n’est jamais enregistré en clair dans SQLite : seule son empreinte SHA-256 est stockée. Il est invalidé après utilisation ou lorsqu’un nouveau lien est demandé pour le même compte. Le mot de passe est enregistré avec `password_hash()`.
+
+L’envoi est simulé en développement : le message et son lien sont écrits dans `storage/mail-outbox/`, hors du répertoire public et exclu de Git. Ouvrir le fichier `.eml` correspondant pour récupérer le lien. Ces fichiers contiennent des liens secrets : ne pas les publier et les supprimer après la démonstration. Le serveur doit pouvoir créer ce répertoire et y écrire. Pour le déplacer, définir `TAXI_BROUSSE_MAIL_OUTBOX`. Pour utiliser un domaine autre que le défaut local, définir `TAXI_BROUSSE_APP_URL` (par exemple `https://taxi.example`).
+
+Pour lancer les tests du modèle de réinitialisation :
+
+```sh
+php tests/password_reset_test.php
+```
 
 ## Migrations
 

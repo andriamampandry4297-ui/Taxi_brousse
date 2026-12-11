@@ -13,6 +13,11 @@ Flight::route('GET /connexion', [AuthController::class, 'showLogin']);
 Flight::route('POST /connexion', [AuthController::class, 'login']);
 Flight::route('POST /deconnexion', [AuthController::class, 'logout']);
 
+Flight::route('GET /mot-de-passe-oublie', [PasswordResetController::class, 'showRequest']);
+Flight::route('POST /mot-de-passe-oublie', [PasswordResetController::class, 'request']);
+Flight::route('GET /reinitialiser-mot-de-passe', [PasswordResetController::class, 'showReset']);
+Flight::route('POST /reinitialiser-mot-de-passe', [PasswordResetController::class, 'reset']);
+
 Flight::route('GET /client', function (): void {
     Auth::requireRole('client');
     Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace client']);
