@@ -28,6 +28,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <button type="submit">Se connecter</button>
     </form>
+    <p><a href="/mot-de-passe-oublie">Mot de passe oublié ?</a></p>
     <p>Pas encore de compte ? <a href="/inscription">Créer un compte client</a></p>
 </main></body>
 </html>

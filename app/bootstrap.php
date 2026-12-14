@@ -2,6 +2,8 @@
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/services/Security.php';
+require_once __DIR__ . '/Models/PasswordReset.php';
+require_once __DIR__ . '/services/PasswordResetMailer.php';
 require_once __DIR__ . '/Models/Client.php';
 require_once __DIR__ . '/Models/Gare.php';
 require_once __DIR__ . '/Models/Trajet.php';
@@ -10,6 +12,7 @@ require_once __DIR__ . '/Models/Chauffeur.php';
 require_once __DIR__ . '/Models/Voyage.php';
 require_once __DIR__ . '/Models/Reservation.php';
 require_once __DIR__ . '/controllers/AuthController.php';
+require_once __DIR__ . '/controllers/PasswordResetController.php';
 require_once __DIR__ . '/controllers/AdminClientController.php';
 require_once __DIR__ . '/controllers/AdminGareController.php';
 require_once __DIR__ . '/controllers/AdminTrajetController.php';
