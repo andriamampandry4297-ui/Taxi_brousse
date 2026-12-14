@@ -75,7 +75,7 @@ $action = $isEdit ? '/admin/voyages/' . (int) $voyageId . '/modifier' : '/admin/
             <?php if (isset($errors['heure_depart'])): ?><p class="error" role="alert"><?= $h($errors['heure_depart']) ?></p><?php endif; ?>
 
             <label for="prix">Prix par place (Ariary)</label>
-            <input id="prix" name="prix" type="number" min="0" step="1" required value="<?= $h((string) $values['prix']) ?>">
+            <input id="prix" name="prix" type="number" min="1" step="1" required value="<?= $h((string) $values['prix']) ?>">
             <?php if (isset($errors['prix'])): ?><p class="error" role="alert"><?= $h($errors['prix']) ?></p><?php endif; ?>
 
             <button type="submit"><?= $isEdit ? 'Enregistrer' : 'Programmer le voyage' ?></button>

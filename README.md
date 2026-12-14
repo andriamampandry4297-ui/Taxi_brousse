@@ -49,4 +49,12 @@ Ouvrir ensuite <http://localhost:8000>. La page d'accueil Flight confirme que l'
 
 ## Migrations
 
-Pour ce début de projet, le script SQL est suffisant : il initialise la base, il ne s'agit pas encore d'un système de migrations. Si le schéma doit évoluer après que la base contient des données, ajouter des migrations versionnées au lieu de réexécuter le schéma initial sur cette base.
+Le schéma initial (`database/schemas.sql`) contient la structure actuelle. Pour une base créée avant le parcours de paiement, exécuter une seule fois depuis la racine du projet :
+
+```powershell
+sqlite3 database/taxi_brousse.sqlite ".read database/migrations/002_payment_workflow.sql"
+```
+
+La migration conserve les paiements existants, ajoute les motifs d'annulation et crée les champs de vérification. Les anciens paiements en attente ou échoués sont conservés avec le statut `rejete`, car ils n'ont pas les informations de transaction nécessaires à une vérification.
+
+Les règles retenues sont : acompte égal au prix d'une place, délai de 30 minutes pour déclarer l'acompte (le délai repart après un rejet), vérification manuelle par un administrateur, solde encaissé à la caisse et annulation client au moins 24 heures avant le départ. Lorsqu'une réservation est annulée avant le départ, les paiements encaissés sont remboursés intégralement hors application, puis marqués comme remboursés par l'administrateur.

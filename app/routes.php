@@ -26,6 +26,46 @@ Flight::route('GET /client/reservations', function (): void {
     Auth::requireRole('client');
     ClientReservationController::myReservations();
 });
+Flight::route('GET /client/reservations/@id/annuler', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::cancelConfirmation($reservationId);
+});
+Flight::route('POST /client/reservations/@id/annuler', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::cancel($reservationId);
+});
+Flight::route('POST /client/reservations/@id/paiement', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::declareDeposit($reservationId);
+});
+Flight::route('GET /client/reservations/@id/recu', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::receipt($reservationId);
+});
 Flight::route('POST /client/voyages/@id/reserver', function (string $id): void {
     Auth::requireRole('client');
     $voyageId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -295,4 +335,54 @@ Flight::route('POST /admin/voyages/@id/annuler', function (string $id): void {
 Flight::route('GET /admin/reservations', function (): void {
     Auth::requireRole('administrateur');
     AdminReservationController::index();
+});
+Flight::route('POST /admin/paiements/@id/confirmer', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $paymentId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($paymentId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    AdminReservationController::reviewPayment($paymentId, true);
+});
+Flight::route('POST /admin/paiements/@id/rejeter', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $paymentId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($paymentId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    AdminReservationController::reviewPayment($paymentId, false);
+});
+Flight::route('POST /admin/reservations/@id/solde', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    AdminReservationController::collectBalance($reservationId);
+});
+Flight::route('POST /admin/reservations/@id/annuler', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    AdminReservationController::cancel($reservationId);
+});
+Flight::route('POST /admin/paiements/@id/rembourser', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $paymentId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($paymentId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    AdminReservationController::refund($paymentId);
 });

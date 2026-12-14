@@ -73,6 +73,7 @@ final class Voyage
 
     public function getAvailableForBooking(): array
     {
+        Reservation::expireStaleHolds($this->db);
         return $this->db->query(
             'SELECT vv.id, vv.date_depart, vv.heure_depart, vv.prix, vv.ville_depart, '
             . 'vv.gare_depart_nom, vv.ville_arrivee, vv.gare_arrivee_nom, vv.immatriculation, '
@@ -86,6 +87,7 @@ final class Voyage
 
     public function countPublic(array $filters): int
     {
+        Reservation::expireStaleHolds($this->db);
         [$where, $parameters] = $this->publicCondition($filters);
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM v_voyages vv JOIN trajets t ON t.id = vv.id_trajet' . $where);
         $stmt->execute($parameters);
@@ -94,6 +96,7 @@ final class Voyage
 
     public function getPublicPage(array $filters, string $sort, string $direction, int $limit, int $offset): array
     {
+        Reservation::expireStaleHolds($this->db);
         $columns = ['date' => 'vv.date_depart', 'prix' => 'vv.prix', 'places' => 'vv.places_libres'];
         $column = $columns[$sort] ?? $columns['date'];
         $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
@@ -114,6 +117,7 @@ final class Voyage
 
     public function getPublicById(int $id): ?array
     {
+        Reservation::expireStaleHolds($this->db);
         $stmt = $this->db->prepare(
             'SELECT vv.*, t.duree_estimee_min, ve.marque, ve.modele FROM v_voyages vv '
             . 'JOIN trajets t ON t.id = vv.id_trajet JOIN vehicules ve ON ve.id = vv.id_vehicule '
@@ -155,7 +159,7 @@ final class Voyage
         return $this->save($values, null, $id);
     }
 
-    public function cancel(int $id): ?array
+    public function cancel(int $id, int $adminId): ?array
     {
         $this->db->beginTransaction();
         try {
@@ -177,7 +181,7 @@ final class Voyage
             $stmt->execute(['id' => $id]);
 
             $stmt = $this->db->prepare(
-                "UPDATE reservations SET statut = 'annulee', annulee_le = :cancelled_at "
+                "UPDATE reservations SET statut = 'annulee', annulee_le = :cancelled_at, motif_annulation = 'voyage_annule' "
                 . "WHERE id_voyage = :id AND statut IN ('en_attente', 'confirmee')"
             );
             $stmt->execute([
@@ -185,6 +189,12 @@ final class Voyage
                 'id' => $id,
             ]);
             $reservationCount = $stmt->rowCount();
+            $stmt = $this->db->prepare(
+                "UPDATE paiements SET statut = 'rejete', verifie_par = :admin, "
+                . "verifie_le = :cancelled_at WHERE statut = 'a_verifier' "
+                . 'AND id_reservation IN (SELECT id FROM reservations WHERE id_voyage = :id)'
+            );
+            $stmt->execute(['admin' => $adminId, 'cancelled_at' => date('Y-m-d H:i:s'), 'id' => $id]);
             $this->db->commit();
 
             return ['cancelled' => true, 'reservations_cancelled' => $reservationCount];

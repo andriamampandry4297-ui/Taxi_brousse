@@ -1,44 +1,24 @@
 <?php
 $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$statusLabels = ['en_attente' => 'En attente', 'confirmee' => 'Confirmée', 'annulee' => 'Annulée'];
+$statusLabels = ['en_attente' => 'Acompte à payer', 'confirmee' => 'Confirmée', 'annulee' => 'Annulée'];
 ?>
-<!doctype html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Réservations — Administration Taxi-brousse</title>
-    <style>
-        body{font:16px/1.5 system-ui,sans-serif;background:#f4f7f5;color:#17352b;margin:0;padding:2rem}
-        main{max-width:74rem;margin:1rem auto;background:white;padding:2rem;border-radius:1rem}
-        a{color:#176b4b}table{width:100%;border-collapse:collapse;margin-top:1rem}th,td{text-align:left;padding:.7rem;border-bottom:1px solid #e1e9e5}
-        .empty{padding:1rem;background:#f4f7f5;border-radius:.5rem}.cancelled{padding:.8rem;background:#fff3cd;color:#6a4b00;border-radius:.5rem}
-    </style>
-    <link rel="stylesheet" href="/css/app.css">
-</head>
-<body><main>
-    <p><a href="/admin">← Espace administrateur</a> · <a href="/admin/voyages">Voyages</a></p>
-    <h1>Toutes les réservations</h1>
-    <?php if ($flash !== null): ?><p class="cancelled" role="status"><?= $h($flash) ?></p><?php endif; ?>
-    <?php if ($reservations === []): ?>
-        <p class="empty">Aucune réservation enregistrée.</p>
-    <?php else: ?>
-        <table>
-            <thead><tr><th>Client</th><th>Départ</th><th>Trajet</th><th>Places</th><th>Total</th><th>Statut réservation</th><th>Statut voyage</th></tr></thead>
-            <tbody>
-            <?php foreach ($reservations as $reservation): ?>
-                <tr>
-                    <td><?= $h(trim(($reservation['client_prenom'] ?? '') . ' ' . $reservation['client_nom'])) ?></td>
-                    <td><?= $h($reservation['date_depart'] . ' ' . $reservation['heure_depart']) ?></td>
-                    <td><?= $h($reservation['depart_ville'] . ' → ' . $reservation['arrivee_ville']) ?></td>
-                    <td><?= (int) $reservation['nombre_places'] ?></td>
-                    <td><?= number_format((int) $reservation['montant_total'], 0, ',', ' ') ?> Ar</td>
-                    <td><?= $h($statusLabels[$reservation['statut']] ?? $reservation['statut']) ?></td>
-                    <td><?= $reservation['voyage_statut'] === 'annule' ? 'Annulé' : $h($reservation['voyage_statut']) ?></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
-    <?php endif; ?>
-</main></body>
-</html>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Réservations et paiements — Administration</title><link rel="stylesheet" href="/css/app.css"><style>body{font:16px/1.5 system-ui,sans-serif;background:#f4f7f5;color:#17352b;margin:0;padding:2rem}main{max-width:82rem;margin:auto;background:white;padding:2rem;border-radius:1rem}a{color:#176b4b}table{width:100%;border-collapse:collapse;margin:1rem 0 2rem}th,td{text-align:left;padding:.65rem;border-bottom:1px solid #dce7e1;vertical-align:top}.notice{padding:.8rem;background:#e6f5ec;border-radius:.5rem}.error{background:#fde8e7;color:#8b1c13}.empty{padding:1rem;background:#f4f7f5;border-radius:.5rem}form{display:inline-block;margin:.2rem}button{padding:.45rem .7rem;border:0;border-radius:.35rem;background:#176b4b;color:white;cursor:pointer}.danger{background:#9b2820}.small{font-size:.9rem;color:#50665b}</style></head><body><main>
+<p><a href="/admin">← Espace administrateur</a> · <a href="/admin/voyages">Voyages</a></p><h1>Réservations et paiements</h1>
+<?php if ($flash !== null): ?><p class="notice <?= $flashType === 'error' ? 'error' : '' ?>" role="status"><?= $h($flash) ?></p><?php endif; ?>
+<section><h2>Paiements mobiles à vérifier</h2>
+<?php if ($pendingPayments === []): ?><p class="empty">Aucun paiement en attente de vérification.</p><?php else: ?><table><thead><tr><th>Client et voyage</th><th>Déclaré par le client</th><th>Acompte attendu</th><th>Décision</th></tr></thead><tbody>
+<?php foreach ($pendingPayments as $payment): ?><tr><td><?= $h(trim(($payment['client_prenom'] ?? '') . ' ' . $payment['client_nom'])) ?><br><?= $h($payment['depart_ville']) ?> → <?= $h($payment['arrivee_ville']) ?><br><?= $h($payment['date_depart'] . ' ' . substr($payment['heure_depart'],0,5)) ?><br><span class="small">Réservation #<?= (int)$payment['reservation_id'] ?> · déclaré <?= $h($payment['cree_le']) ?></span></td>
+<td><?= $h($payment['operateur'] ?? '') ?> · <?= $h($payment['numero_payeur'] ?? '') ?><br>Réf. <?= $h($payment['reference'] ?? '') ?><br><?= number_format((int)$payment['montant'],0,',',' ') ?> Ar</td><td><?= number_format((int)$payment['acompte_attendu'],0,',',' ') ?> Ar</td><td>
+<form method="post" action="/admin/paiements/<?= (int)$payment['paiement_id'] ?>/confirmer"><input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>"><button type="submit">Vérifié, confirmer</button></form>
+<form method="post" action="/admin/paiements/<?= (int)$payment['paiement_id'] ?>/rejeter" onsubmit="return confirm('Rejeter cette déclaration de paiement ?')"><input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>"><button class="danger" type="submit">Rejeter</button></form>
+</td></tr><?php endforeach; ?></tbody></table><?php endif; ?></section>
+
+<section><h2>Soldes à encaisser à la caisse</h2>
+<?php if ($balances === []): ?><p class="empty">Aucun solde restant à encaisser.</p><?php else: ?><table><thead><tr><th>Client</th><th>Voyage</th><th>Places</th><th>Solde</th><th>Action</th></tr></thead><tbody><?php foreach ($balances as $balance): ?><tr><td><?= $h(trim(($balance['client_prenom'] ?? '') . ' ' . $balance['client_nom'])) ?></td><td><?= $h($balance['depart_ville']) ?> → <?= $h($balance['arrivee_ville']) ?><br><?= $h($balance['date_depart'] . ' ' . substr($balance['heure_depart'],0,5)) ?></td><td><?= (int)$balance['nombre_places'] ?></td><td><?= number_format((int)$balance['solde'],0,',',' ') ?> Ar</td><td><form method="post" action="/admin/reservations/<?= (int)$balance['reservation_id'] ?>/solde" onsubmit="return confirm('Confirmer la réception de ce solde en caisse ?')"><input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>"><button type="submit">Solde reçu</button></form></td></tr><?php endforeach; ?></tbody></table><?php endif; ?></section>
+
+<section><h2>Remboursements manuels à enregistrer</h2><p class="small">Effectuez le remboursement hors application, puis marquez-le ici pour mettre à jour le solde du reçu.</p>
+<?php if ($refundablePayments === []): ?><p class="empty">Aucun remboursement en attente d’enregistrement.</p><?php else: ?><table><thead><tr><th>Client</th><th>Réservation</th><th>Montant encaissé</th><th>Action</th></tr></thead><tbody><?php foreach ($refundablePayments as $payment): ?><tr><td><?= $h(trim(($payment['client_prenom'] ?? '') . ' ' . $payment['client_nom'])) ?></td><td>#<?= (int)$payment['reservation_id'] ?></td><td><?= number_format((int)$payment['montant'],0,',',' ') ?> Ar (<?= $h($payment['mode']) ?><?= $payment['reference'] ? ', réf. ' . $h($payment['reference']) : '' ?>)</td><td><form method="post" action="/admin/paiements/<?= (int)$payment['paiement_id'] ?>/rembourser" onsubmit="return confirm('Le remboursement a-t-il bien été effectué manuellement ?')"><input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>"><button type="submit">Remboursement effectué</button></form></td></tr><?php endforeach; ?></tbody></table><?php endif; ?></section>
+
+<section><h2>Toutes les réservations</h2>
+<?php if ($reservations === []): ?><p class="empty">Aucune réservation enregistrée.</p><?php else: ?><table><thead><tr><th>Client</th><th>Départ et trajet</th><th>Places</th><th>Total / payé / solde</th><th>Statut</th><th>Action</th></tr></thead><tbody><?php foreach ($reservations as $reservation): ?><tr><td><?= $h(trim(($reservation['client_prenom'] ?? '') . ' ' . $reservation['client_nom'])) ?></td><td><?= $h($reservation['date_depart'] . ' ' . substr($reservation['heure_depart'],0,5)) ?><br><?= $h($reservation['depart_ville']) ?> → <?= $h($reservation['arrivee_ville']) ?></td><td><?= (int)$reservation['nombre_places'] ?></td><td><?= number_format((int)$reservation['montant_total'],0,',',' ') ?> / <?= number_format((int)$reservation['montant_paye'],0,',',' ') ?> / <?= number_format((int)$reservation['solde'],0,',',' ') ?> Ar</td><td><?= $h($statusLabels[$reservation['statut']] ?? $reservation['statut']) ?><?= $reservation['motif_annulation'] ? '<br><span class="small">Motif : ' . $h($reservation['motif_annulation']) . '</span>' : '' ?></td><td><?php if (in_array($reservation['statut'],['en_attente','confirmee'],true) && strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']) > time()): ?><form method="post" action="/admin/reservations/<?= (int)$reservation['id'] ?>/annuler" onsubmit="return confirm('Annuler cette réservation ?')"><input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>"><button class="danger" type="submit">Annuler</button></form><?php else: ?>—<?php endif; ?></td></tr><?php endforeach; ?></tbody></table><?php endif; ?></section>
+</main></body></html>

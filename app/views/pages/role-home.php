@@ -19,7 +19,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
         <h2>Gestion</h2>
         <ul class="dashboard-links">
             <li><a href="/admin/clients">Clients</a></li>
-            <li><a href="/admin/reservations">Réservations</a></li>
+            <li><a href="/admin/reservations">Réservations et paiements</a></li>
             <li><a href="/admin/voyages">Voyages</a></li>
             <li><a href="/admin/gares">Gares</a></li>
             <li><a href="/admin/trajets">Trajets</a></li>
