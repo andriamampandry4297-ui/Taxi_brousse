@@ -4,6 +4,7 @@ final class Reservation
 {
     private const HOLD_MINUTES = 30;
     private const CANCELLATION_HOURS = 24;
+    private bool $immediateActive = false;
 
     public function __construct(private PDO $db)
     {
@@ -179,7 +180,7 @@ final class Reservation
             );
             $stmt->execute(['client_id' => $clientId, 'user_id' => $userId]);
             if ($stmt->fetchColumn() === false) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'client_unavailable';
             }
             $stmt = $this->db->prepare(
@@ -190,7 +191,7 @@ final class Reservation
             $voyage = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$voyage || $voyage['statut'] !== 'programme'
                 || strtotime($voyage['date_depart'] . ' ' . $voyage['heure_depart']) <= time()) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'voyage_unavailable';
             }
             $stmt = $this->db->prepare(
@@ -199,7 +200,7 @@ final class Reservation
             );
             $stmt->execute(['voyage_id' => $voyageId]);
             if ($seats > (int) $voyage['capacite'] - (int) $stmt->fetchColumn()) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'insufficient_seats';
             }
             $stmt = $this->db->prepare(
@@ -210,12 +211,10 @@ final class Reservation
                 'client_id' => $clientId, 'voyage_id' => $voyageId, 'seats' => $seats,
                 'amount' => (int) $voyage['prix'] * $seats, 'created_by' => $userId,
             ]);
-            $this->db->commit();
+            $this->commitImmediate();
             return 'created';
         } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
+            $this->rollbackImmediate();
             throw $exception;
         }
     }
@@ -234,12 +233,12 @@ final class Reservation
             $stmt->execute(['id' => $reservationId, 'user_id' => $userId]);
             $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$reservation) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'not_found';
             }
             if ($reservation['statut'] !== 'en_attente'
                 || strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']) <= time()) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'not_payable';
             }
             $stmt = $this->db->prepare(
@@ -247,7 +246,7 @@ final class Reservation
             );
             $stmt->execute(['id' => $reservationId]);
             if ($stmt->fetchColumn()) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'already_pending';
             }
             $stmt = $this->db->prepare(
@@ -259,20 +258,16 @@ final class Reservation
                 'amount' => intdiv((int) $reservation['montant_total'], (int) $reservation['nombre_places']),
                 'operator' => $operator, 'phone' => $phone, 'reference' => $reference,
             ]);
-            $this->db->commit();
+            $this->commitImmediate();
             return 'submitted';
         } catch (PDOException $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
+            $this->rollbackImmediate();
             if (str_contains(strtolower($exception->getMessage()), 'unique')) {
                 return 'duplicate_reference';
             }
             throw $exception;
         } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
+            $this->rollbackImmediate();
             throw $exception;
         }
     }
@@ -290,16 +285,16 @@ final class Reservation
             $stmt->execute(['id' => $paymentId]);
             $payment = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$payment) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'not_pending';
             }
             if ($approve && ($payment['reservation_statut'] !== 'en_attente'
                 || strtotime($payment['date_depart'] . ' ' . $payment['heure_depart']) <= time())) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'reservation_unavailable';
             }
             if ($approve && (int) $payment['montant'] !== intdiv((int) $payment['montant_total'], (int) $payment['nombre_places'])) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'amount_mismatch';
             }
             $status = $approve ? 'paye' : 'rejete';
@@ -317,12 +312,10 @@ final class Reservation
                     throw new RuntimeException('La réservation a changé pendant la vérification.');
                 }
             }
-            $this->db->commit();
+            $this->commitImmediate();
             return $status;
         } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
+            $this->rollbackImmediate();
             throw $exception;
         }
     }
@@ -338,12 +331,12 @@ final class Reservation
             $stmt->execute(['id' => $reservationId]);
             $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$reservation) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'not_found';
             }
             if ($reservation['statut'] !== 'confirmee'
                 || strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']) <= time()) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'not_collectable';
             }
             $stmt = $this->db->prepare(
@@ -352,7 +345,7 @@ final class Reservation
             $stmt->execute(['id' => $reservationId]);
             $balance = (int) $reservation['montant_total'] - (int) $stmt->fetchColumn();
             if ($balance <= 0) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'already_paid';
             }
             $stmt = $this->db->prepare(
@@ -360,12 +353,10 @@ final class Reservation
                 . "VALUES (:reservation, :amount, 'caisse', 'paye', :admin, datetime('now','localtime'))"
             );
             $stmt->execute(['reservation' => $reservationId, 'amount' => $balance, 'admin' => $adminId]);
-            $this->db->commit();
+            $this->commitImmediate();
             return 'collected';
         } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
+            $this->rollbackImmediate();
             throw $exception;
         }
     }
@@ -393,12 +384,12 @@ final class Reservation
             $stmt->execute(['id' => $reservationId, 'user_id' => $userId]);
             $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$reservation) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'not_found';
             }
             $check = self::cancellationEligibility($reservation);
             if ($check !== 'allowed') {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return $check;
             }
             $stmt = $this->db->prepare(
@@ -406,7 +397,7 @@ final class Reservation
             );
             $stmt->execute(['id' => $reservationId]);
             if ($stmt->fetchColumn()) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'payment_pending';
             }
             $stmt = $this->db->prepare(
@@ -414,12 +405,10 @@ final class Reservation
                 . "motif_annulation = 'client' WHERE id = :id AND statut IN ('en_attente','confirmee')"
             );
             $stmt->execute(['id' => $reservationId]);
-            $this->db->commit();
+            $this->commitImmediate();
             return 'cancelled';
         } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
+            $this->rollbackImmediate();
             throw $exception;
         }
     }
@@ -435,15 +424,15 @@ final class Reservation
             $stmt->execute(['id' => $reservationId]);
             $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$reservation) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'not_found';
             }
             if (in_array($reservation['statut'], ['annulee'], true)) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'already_cancelled';
             }
             if (strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']) <= time()) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'departed';
             }
             $this->db->prepare(
@@ -454,12 +443,10 @@ final class Reservation
                 "UPDATE reservations SET statut = 'annulee', annulee_le = datetime('now','localtime'), "
                 . "motif_annulation = 'admin' WHERE id = :id"
             )->execute(['id' => $reservationId]);
-            $this->db->commit();
+            $this->commitImmediate();
             return 'cancelled';
         } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
+            $this->rollbackImmediate();
             throw $exception;
         }
     }
@@ -467,6 +454,27 @@ final class Reservation
     private function beginImmediate(): void
     {
         $this->db->exec('BEGIN IMMEDIATE');
+        $this->immediateActive = true;
+    }
+
+    private function commitImmediate(): void
+    {
+        $this->db->exec('COMMIT');
+        $this->immediateActive = false;
+    }
+
+    private function rollbackImmediate(): void
+    {
+        if (!$this->immediateActive) {
+            return;
+        }
+        try {
+            $this->db->exec('ROLLBACK');
+        } catch (PDOException) {
+            // Ne masque pas l'erreur d'origine si SQLite a déjà annulé la transaction.
+        } finally {
+            $this->immediateActive = false;
+        }
     }
 
     private static function cancellationEligibility(array $reservation): string
