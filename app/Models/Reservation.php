@@ -2,7 +2,6 @@
 
 final class Reservation
 {
-    private const HOLD_MINUTES = 30;
     private const CANCELLATION_HOURS = 24;
     private bool $immediateActive = false;
 
@@ -10,42 +9,57 @@ final class Reservation
     {
     }
 
-    public static function expireStaleHolds(PDO $db): void
-    {
-        $db->exec(
-            "UPDATE reservations AS r SET statut = 'annulee', "
-            . "annulee_le = datetime('now','localtime'), motif_annulation = 'expiree' "
-            . "WHERE r.statut = 'en_attente' "
-            . "AND datetime(COALESCE((SELECT MAX(COALESCE(p.verifie_le, p.cree_le)) FROM paiements p "
-            . "WHERE p.id_reservation = r.id AND p.statut = 'rejete'), r.date_reservation) "
-            . "|| '+" . self::HOLD_MINUTES . " minutes') <= datetime('now','localtime') "
-            . "AND NOT EXISTS (SELECT 1 FROM paiements p WHERE p.id_reservation = r.id AND p.statut = 'a_verifier')"
-        );
-    }
-
     public function getAll(array $filters = []): array
     {
-        return $this->db->query(
-            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, r.statut, '
+        $conditions = [];
+        $parameters = [];
+        if (($filters['date'] ?? '') !== '') {
+            $conditions[] = 'v.date_depart = :date';
+            $parameters['date'] = $filters['date'];
+        }
+        if (in_array($filters['statut_validation'] ?? '', ['en_attente', 'validee', 'annulee'], true)) {
+            $conditions[] = 'r.statut_validation = :validation';
+            $parameters['validation'] = $filters['statut_validation'];
+        }
+        if (in_array($filters['statut_paiement'] ?? '', ['impayee', 'payee'], true)) {
+            $conditions[] = 'r.statut_paiement = :payment_status';
+            $parameters['payment_status'] = $filters['statut_paiement'];
+        }
+        if (($filters['date_paiement'] ?? '') !== '') {
+            $conditions[] = "EXISTS (SELECT 1 FROM paiements p WHERE p.id_reservation = r.id "
+                . "AND p.statut = 'paye' AND date(COALESCE(p.verifie_le, p.cree_le)) = :payment_date)";
+            $parameters['payment_date'] = $filters['date_paiement'];
+        }
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $stmt = $this->db->prepare(
+            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, '
+            . 'r.statut_validation, r.statut_paiement, '
+            . "CASE WHEN r.statut_validation = 'annulee' THEN 'annulee' "
+            . "WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 'confirmee' "
+            . "WHEN r.statut_validation = 'validee' THEN 'validee' ELSE 'en_attente' END AS statut, "
             . 'r.annulee_le, c.nom AS client_nom, c.prenom AS client_prenom, '
             . 'v.date_depart, v.heure_depart, v.statut AS voyage_statut, '
-            . 'depart.ville AS depart_ville, arrivee.ville AS arrivee_ville '
-            . 'FROM reservations r '
-            . 'JOIN clients c ON c.id = r.id_client '
-            . 'JOIN voyages v ON v.id = r.id_voyage '
-            . 'JOIN trajets t ON t.id = v.id_trajet '
-            . 'JOIN gares depart ON depart.id = t.gare_depart '
-            . 'JOIN gares arrivee ON arrivee.id = t.gare_arrivee '
-            . 'ORDER BY r.date_reservation DESC, r.id DESC'
-        )->fetchAll(PDO::FETCH_ASSOC);
+            . 'depart.ville AS depart_ville, arrivee.ville AS arrivee_ville, '
+            . "COALESCE((SELECT SUM(p.montant) FROM paiements p WHERE p.id_reservation = r.id AND p.statut = 'paye'), 0) AS montant_paye "
+            . 'FROM reservations r JOIN clients c ON c.id = r.id_client '
+            . 'JOIN voyages v ON v.id = r.id_voyage JOIN trajets t ON t.id = v.id_trajet '
+            . 'JOIN gares depart ON depart.id = t.gare_depart JOIN gares arrivee ON arrivee.id = t.gare_arrivee'
+            . $where . ' ORDER BY r.date_reservation DESC, r.id DESC'
+        );
+        $stmt->execute($parameters);
+        return self::withBalance($stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public function getForUser(int $userId): array
     {
-        self::expireStaleHolds($this->db);
         $stmt = $this->db->prepare(
-            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, r.statut, '
-            . 'r.annulee_le, v.date_depart, v.heure_depart, v.statut AS voyage_statut, '
+            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, '
+            . 'r.statut_validation, r.statut_paiement, '
+            . "CASE WHEN r.statut_validation = 'annulee' THEN 'annulee' "
+            . "WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 'confirmee' "
+            . "WHEN r.statut_validation = 'validee' THEN 'validee' ELSE 'en_attente' END AS statut, "
+            . "CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 1 ELSE 0 END AS confirmee, "
+            . 'r.annulee_le, r.motif_annulation, v.date_depart, v.heure_depart, v.statut AS voyage_statut, '
             . 'depart.ville AS depart_ville, depart.nom AS depart_nom, '
             . 'arrivee.ville AS arrivee_ville, arrivee.nom AS arrivee_nom, '
             . 'COALESCE(SUM(CASE WHEN p.statut = \'paye\' THEN p.montant ELSE 0 END), 0) AS montant_paye, '
@@ -172,7 +186,6 @@ final class Reservation
     {
         $this->beginImmediate();
         try {
-            self::expireStaleHolds($this->db);
             $stmt = $this->db->prepare(
                 'SELECT id FROM clients WHERE id = :client_id AND id_utilisateur = :user_id AND supprime_le IS NULL'
             );
@@ -193,7 +206,7 @@ final class Reservation
                 || $voyage['statut'] !== 'programme'
                 || strtotime($voyage['date_depart'] . ' ' . $voyage['heure_depart']) <= time()
             ) {
-                $this->db->rollBack();
+                $this->rollbackImmediate();
                 return 'voyage_unavailable';
             }
             $stmt = $this->db->prepare(
@@ -207,18 +220,17 @@ final class Reservation
             }
             $stmt = $this->db->prepare(
                 'INSERT INTO reservations '
-                . '(id_client, id_voyage, nombre_places, montant_total, statut, cree_par) '
-                . 'VALUES (:client_id, :voyage_id, :seats, :amount, :status, :created_by)'
+                . '(id_client, id_voyage, nombre_places, montant_total, statut_validation, statut_paiement, cree_par) '
+                . "VALUES (:client_id, :voyage_id, :seats, :amount, 'en_attente', 'impayee', :created_by)"
             );
             $stmt->execute([
                 'client_id' => $clientId,
                 'voyage_id' => $voyageId,
                 'seats' => $seats,
                 'amount' => (int) $voyage['prix'] * $seats,
-                'status' => 'en_attente',
                 'created_by' => $userId,
             ]);
-            $this->db->commit();
+            $this->commitImmediate();
 
             return 'created';
         } catch (Throwable $exception) {
@@ -231,7 +243,6 @@ final class Reservation
     {
         $this->beginImmediate();
         try {
-            self::expireStaleHolds($this->db);
             $stmt = $this->db->prepare(
                 'SELECT r.id, r.statut, r.id_voyage, r.montant_total, r.nombre_places, v.date_depart, v.heure_depart '
                 . 'FROM reservations r JOIN clients c ON c.id = r.id_client '
@@ -547,8 +558,8 @@ final class Reservation
             $amount = (int) $reservation['montant_total'];
             if ($amount > 0) {
                 $stmt = $this->db->prepare(
-                    "INSERT INTO paiements (id_reservation, montant, mode, statut, reference, date_paiement) "
-                    . "VALUES (:reservation_id, :amount, 'en_ligne', 'paye', :reference, :paid_at)"
+                    "INSERT INTO paiements (id_reservation, montant, mode, statut, reference, verifie_le) "
+                    . "VALUES (:reservation_id, :amount, 'mobile_money', 'paye', :reference, :paid_at)"
                 );
                 $stmt->execute([
                     'reservation_id' => $id,

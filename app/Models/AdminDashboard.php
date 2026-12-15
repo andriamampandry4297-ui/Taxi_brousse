@@ -33,7 +33,7 @@ final class AdminDashboard
 
         $stmt = $this->db->prepare(
             "SELECT COALESCE(SUM(montant), 0) FROM paiements "
-            . "WHERE statut = 'paye' AND date(date_paiement) = :date"
+            . "WHERE statut = 'paye' AND date(COALESCE(verifie_le, cree_le)) = :date"
         );
         $stmt->execute(['date' => $date]);
 

@@ -88,6 +88,7 @@ CREATE TABLE voyages (
     id_vehicule  INTEGER NOT NULL REFERENCES vehicules(id)  ON DELETE RESTRICT,
     id_chauffeur INTEGER NOT NULL REFERENCES chauffeurs(id) ON DELETE RESTRICT,
     date_depart  TEXT NOT NULL CHECK (date_depart  GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    date_depart_effectif TEXT,
     heure_depart TEXT NOT NULL CHECK (heure_depart GLOB '[0-9][0-9]:[0-9][0-9]'),
     prix         INTEGER NOT NULL CHECK (prix >= 0),                                   -- en Ariary, par place
     statut       TEXT NOT NULL DEFAULT 'programme' CHECK (statut IN ('programme','annule','termine')),

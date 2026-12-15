@@ -105,8 +105,8 @@ WHERE c.id_utilisateur IS NULL AND c.telephone = '0340000002'
       SELECT 1 FROM reservations r WHERE r.id_client = c.id AND r.id_voyage = v.id
   );
 
-INSERT INTO paiements (id_reservation, montant, mode, statut, reference)
-SELECT r.id, r.montant_total, 'guichet', 'paye', 'SEED-TEST-PAIEMENT'
+INSERT INTO paiements (id_reservation, montant, mode, statut, reference, verifie_par, verifie_le)
+SELECT r.id, r.montant_total, 'caisse', 'paye', 'SEED-TEST-PAIEMENT', admin.id, datetime('now','localtime')
 FROM reservations AS r
 JOIN clients AS c ON c.id = r.id_client
 JOIN utilisateurs AS u ON u.id = c.id_utilisateur

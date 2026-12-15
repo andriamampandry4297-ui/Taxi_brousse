@@ -91,7 +91,6 @@ final class Voyage
 
     public function getAvailableForBooking(): array
     {
-        Reservation::expireStaleHolds($this->db);
         return $this->db->query(
             'SELECT vv.id, vv.date_depart, vv.heure_depart, vv.prix, vv.ville_depart, '
             . 'vv.gare_depart_nom, vv.ville_arrivee, vv.gare_arrivee_nom, vv.immatriculation, '
@@ -105,7 +104,6 @@ final class Voyage
 
     public function countPublic(array $filters): int
     {
-        Reservation::expireStaleHolds($this->db);
         [$where, $parameters] = $this->publicCondition($filters);
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM v_voyages vv JOIN trajets t ON t.id = vv.id_trajet' . $where);
         $stmt->execute($parameters);
@@ -114,7 +112,6 @@ final class Voyage
 
     public function getPublicPage(array $filters, string $sort, string $direction, int $limit, int $offset): array
     {
-        Reservation::expireStaleHolds($this->db);
         $columns = ['date' => 'vv.date_depart', 'prix' => 'vv.prix', 'places' => 'vv.places_libres'];
         $column = $columns[$sort] ?? $columns['date'];
         $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
@@ -135,7 +132,6 @@ final class Voyage
 
     public function getPublicById(int $id): ?array
     {
-        Reservation::expireStaleHolds($this->db);
         $stmt = $this->db->prepare(
             'SELECT vv.*, t.duree_estimee_min, ve.marque, ve.modele FROM v_voyages vv '
             . 'JOIN trajets t ON t.id = vv.id_trajet JOIN vehicules ve ON ve.id = vv.id_vehicule '

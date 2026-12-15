@@ -9,34 +9,34 @@ Application PHP basée sur FlightPHP, avec une base SQLite.
 
 Vérifier le pilote SQLite PHP avec `php -m` (la liste doit contenir `pdo_sqlite`).
 
-## Initialiser la base
+## Initialiser une base neuve
 
-Le schéma initial est dans [`database/schemas.sql`](database/schemas.sql). Depuis la racine du projet, créer et remplir la base avec le client SQLite :
+Depuis la racine du projet, crée la base avec le schéma actuel, puis ajoute les données de démonstration :
 
-```sh
+```powershell
 sqlite3 database/taxi_brousse.sqlite ".read database/schemas.sql"
+sqlite3 database/taxi_brousse.sqlite ".read database/seeds.sql"
 ```
 
-La commande `sqlite3` doit être installée. Elle crée le fichier `database/taxi_brousse.sqlite` et exécute le schéma. Pour réinitialiser la base, supprimer ce fichier puis relancer la commande.
+La configuration de l'application pointe vers `database/taxi_brousse.sqlite`. `schemas.sql` contient le schéma complet; `seeds.sql` ajoute les comptes et données d'essai. Ne lance pas les migrations sur cette base neuve.
 
-Pour une base existante, appliquer les migrations une seule fois, dans l’ordre :
+## Mettre à jour une ancienne base
 
-```sh
+Ne réexécute pas `schemas.sql` sur une base qui contient déjà des données. Fais d'abord une sauvegarde, puis applique une seule fois les migrations manquantes dans cet ordre :
+
+```powershell
 sqlite3 database/taxi_brousse.sqlite ".read database/migrations/001_password_reset.sql"
 sqlite3 database/taxi_brousse.sqlite ".read database/migrations/002_reservation_workflow.sql"
+sqlite3 database/taxi_brousse.sqlite ".read database/migrations/002_payment_workflow.sql"
 sqlite3 database/taxi_brousse.sqlite ".read database/migrations/003_actual_departure.sql"
 sqlite3 database/taxi_brousse.sqlite ".read database/migrations/004_refresh_v_voyages.sql"
 ```
 
+Les deux fichiers `002` sont des migrations distinctes et doivent toutes deux précéder `003`. Si une migration a déjà été appliquée, saute-la : les migrations ne sont pas à relancer. La base locale actuelle possède déjà ces champs.
+
 ## Données de test
 
-Après l'initialisation du schéma, charge les données de démonstration :
-
-```sh
-sqlite3 database/taxi_brousse.sqlite ".read database/seeds.sql"
-```
-
-Le seed ajoute des comptes administrateur, client et chauffeur, un client sans compte, des gares, trajets, véhicules, départs et réservations. Il peut être relancé sans recréer les comptes et garde un départ de démonstration futur par horaire. Le relancer réinitialise aussi les mots de passe des comptes de démonstration.
+Le seed ajoute des comptes administrateur, client et chauffeur, un client sans compte, des gares, trajets, véhicules, départs, réservations et un paiement de démonstration. Il peut être relancé sans recréer les comptes et garde un départ de démonstration futur par horaire. Le relancer réinitialise aussi les mots de passe des comptes de démonstration.
 
 Les demandes de réservation commencent « en attente de validation », sans paiement. L’administrateur peut les valider ou les annuler; un paiement n’est disponible au client qu’après validation. La confirmation est calculée uniquement pour une réservation validée et payée. Les voyages programmés ne peuvent pas être annulés ni supprimés; leurs modifications sont enregistrées dans `journal_actions` et visibles depuis leur historique.
 
@@ -74,15 +74,3 @@ Pour lancer les tests du modèle de réinitialisation :
 php tests/password_reset_test.php
 php tests/reservation_workflow_test.php
 ```
-
-## Migrations
-
-Le schéma initial (`database/schemas.sql`) contient la structure actuelle. Pour une base créée avant le parcours de paiement, exécuter une seule fois depuis la racine du projet :
-
-```powershell
-sqlite3 database/taxi_brousse.sqlite ".read database/migrations/002_payment_workflow.sql"
-```
-
-La migration conserve les paiements existants, ajoute les motifs d'annulation et crée les champs de vérification. Les anciens paiements en attente ou échoués sont conservés avec le statut `rejete`, car ils n'ont pas les informations de transaction nécessaires à une vérification.
-
-Les règles retenues sont : acompte égal au prix d'une place, délai de 30 minutes pour déclarer l'acompte (le délai repart après un rejet), vérification manuelle par un administrateur, solde encaissé à la caisse et annulation client au moins 24 heures avant le départ. Lorsqu'une réservation est annulée avant le départ, les paiements encaissés sont remboursés intégralement hors application, puis marqués comme remboursés par l'administrateur.
