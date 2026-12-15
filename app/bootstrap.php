@@ -11,6 +11,7 @@ require_once __DIR__ . '/Models/Vehicule.php';
 require_once __DIR__ . '/Models/Chauffeur.php';
 require_once __DIR__ . '/Models/Voyage.php';
 require_once __DIR__ . '/Models/Reservation.php';
+require_once __DIR__ . '/Models/AuditLog.php';
 require_once __DIR__ . '/Models/AdminDashboard.php';
 require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/PasswordResetController.php';
@@ -22,6 +23,7 @@ require_once __DIR__ . '/controllers/AdminChauffeurController.php';
 require_once __DIR__ . '/controllers/AdminVoyageController.php';
 require_once __DIR__ . '/controllers/AdminReservationController.php';
 require_once __DIR__ . '/controllers/AdminDashboardController.php';
+require_once __DIR__ . '/controllers/AdminAuditLogController.php';
 require_once __DIR__ . '/controllers/ClientReservationController.php';
 require_once __DIR__ . '/controllers/PublicVoyageController.php';
 

@@ -130,6 +130,13 @@ class AuthController
 
         // Même réponse pour un compte absent, un mauvais mot de passe ou un compte désactivé.
         if (!$user || !password_verify($password, $user['mot_de_passe_hash']) || (int) $user['actif'] !== 1) {
+            (new AuditLog(Flight::db()))->record(
+                $user ? (int) $user['id'] : null,
+                'connexion.echec',
+                'utilisateur',
+                $user ? (int) $user['id'] : null,
+                ['email_tente' => $email]
+            );
             self::render('auth/login', ['email' => $email], [
                 '_global' => 'E-mail ou mot de passe incorrect.',
             ]);

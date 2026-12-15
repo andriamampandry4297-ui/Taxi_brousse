@@ -167,7 +167,7 @@ final class Client
         return $stmt->fetchColumn() !== false;
     }
 
-    public function softDelete(int $id, ?int $userId): bool
+    public function softDelete(int $id, ?int $userId, ?int $actorId = null): bool
     {
         $this->db->beginTransaction();
         try {
@@ -186,6 +186,7 @@ final class Client
                 $stmt = $this->db->prepare('UPDATE utilisateurs SET actif = 0 WHERE id = :id');
                 $stmt->execute(['id' => $userId]);
             }
+            (new AuditLog($this->db))->record($actorId, 'client.suppression_logique', 'client', $id);
             $this->db->commit();
 
             return true;

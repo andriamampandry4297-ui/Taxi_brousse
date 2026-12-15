@@ -90,6 +90,11 @@ Flight::route('GET /admin', function (): void {
     AdminDashboardController::index();
 });
 
+Flight::route('GET /admin/journal', function (): void {
+    Auth::requireRole('administrateur');
+    AdminAuditLogController::index();
+});
+
 Flight::route('GET /admin/clients', function (): void {
     Auth::requireRole('administrateur');
     AdminClientController::index();

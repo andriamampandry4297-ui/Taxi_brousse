@@ -16,6 +16,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
     <p>Bonjour <?= $h(trim(($user['prenom'] ?? '') . ' ' . $user['nom'])) ?>.</p>
     <p>Bienvenue dans votre espace personnel.</p>
     <?php if (($user['role'] ?? '') === 'administrateur'): ?>
+        <p><a href="/admin/journal">Consulter le journal des actions</a></p>
         <h2>Gestion</h2>
         <ul class="dashboard-links">
             <li><a href="/admin/clients">Clients</a></li>

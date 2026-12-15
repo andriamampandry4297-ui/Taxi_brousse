@@ -174,7 +174,7 @@ final class AdminClientController
         }
 
         $userId = $client['id_utilisateur'] === null ? null : (int) $client['id_utilisateur'];
-        if (!self::clientModel()->softDelete($id, $userId)) {
+        if (!self::clientModel()->softDelete($id, $userId, (int) $_SESSION['user']['id'])) {
             $_SESSION['flash'] = 'Suppression refusée : ce client a une réservation à venir.';
             $_SESSION['flash_type'] = 'error';
             Flight::redirect('/admin/clients/' . $id . '/supprimer');

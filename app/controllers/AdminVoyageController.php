@@ -138,7 +138,7 @@ final class AdminVoyageController
         }
         $stmt = Flight::db()->prepare(
             'SELECT j.action, j.details, j.cree_le, u.nom AS utilisateur_nom '
-            . 'FROM journal_actions j LEFT JOIN utilisateurs u ON u.id = j.id_utilisateur '
+            . 'FROM AuditLog j LEFT JOIN utilisateurs u ON u.id = j.id_utilisateur '
             . "WHERE j.entite = 'voyage' AND j.id_entite = :id ORDER BY j.id DESC"
         );
         $stmt->execute(['id' => $id]);

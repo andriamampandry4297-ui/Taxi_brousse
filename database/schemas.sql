@@ -135,7 +135,7 @@ CREATE INDEX idx_paiements_reservation ON paiements(id_reservation);
 CREATE INDEX idx_paiements_statut ON paiements(statut, cree_le);
 
 -- JOURNAL DES ACTIONS (niveau 3, peut rester vide au début)
-CREATE TABLE journal_actions (
+CREATE TABLE AuditLog (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     id_utilisateur INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
     action         TEXT NOT NULL,
@@ -144,6 +144,9 @@ CREATE TABLE journal_actions (
     details        TEXT,
     cree_le        TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+CREATE INDEX idx_auditlog_date ON AuditLog(cree_le);
+CREATE INDEX idx_auditlog_action ON AuditLog(action);
+CREATE INDEX idx_auditlog_user ON AuditLog(id_utilisateur);
 
 -- VUE : places libres de chaque voyage (une seule requête groupée, pas de N+1)
 -- Une réservation en attente de validation ou validée occupe ses places ; une annulée les libère.

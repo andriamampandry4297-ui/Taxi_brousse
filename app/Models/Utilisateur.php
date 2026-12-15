@@ -48,31 +48,42 @@ class Utilisateur
     }
 
     // Modifier un utilisateur
-    public function update(int $id, array $data): bool
+    public function update(int $id, array $data, ?int $actorId = null): bool
     {
-        $sql = "UPDATE utilisateurs
-                SET nom = ?, email = ?, role = ?
-                WHERE id_utilisateur = ?";
-
-        $stmt = $this->db->prepare($sql);
-
-        return $stmt->execute([
-            $data['nom'],
-            $data['email'],
-            $data['role'],
-            $id
-        ]);
+        $stmt = $this->db->prepare('SELECT role FROM utilisateurs WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $oldRole = $stmt->fetchColumn();
+        if ($oldRole === false) return false;
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare('UPDATE utilisateurs SET nom = :nom, email = :email, role = :role WHERE id = :id');
+            $ok = $stmt->execute(['nom' => $data['nom'], 'email' => $data['email'], 'role' => $data['role'], 'id' => $id]);
+            if ($oldRole !== $data['role']) {
+                (new AuditLog($this->db))->record($actorId, 'utilisateur.role_modifie', 'utilisateur', $id,
+                    ['ancien_role' => $oldRole, 'nouveau_role' => $data['role']]);
+            }
+            $this->db->commit();
+            return $ok;
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $exception;
+        }
     }
 
     // Supprimer un utilisateur
-    public function delete(int $id): bool
+    public function delete(int $id, ?int $actorId = null): bool
     {
-        $sql = "DELETE FROM utilisateurs
-                WHERE id_utilisateur = ?";
-
-        $stmt = $this->db->prepare($sql);
-
-        return $stmt->execute([$id]);
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare('DELETE FROM utilisateurs WHERE id = :id');
+            $stmt->execute(['id' => $id]);
+            if ($stmt->rowCount() > 0) (new AuditLog($this->db))->record($actorId, 'utilisateur.suppression_definitive', 'utilisateur', $id);
+            $this->db->commit();
+            return $stmt->rowCount() > 0;
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $exception;
+        }
     }
 
     // Rechercher par email

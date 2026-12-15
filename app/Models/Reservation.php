@@ -716,7 +716,7 @@ final class Reservation
         array $details
     ): void {
         $stmt = $this->db->prepare(
-            'INSERT INTO journal_actions (id_utilisateur, action, entite, id_entite, details) '
+            'INSERT INTO AuditLog (id_utilisateur, action, entite, id_entite, details) '
             . 'VALUES (:user_id, :action, :entity, :entity_id, :details)'
         );
         $stmt->execute([

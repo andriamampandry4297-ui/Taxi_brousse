@@ -392,7 +392,7 @@ final class Voyage
     private function logAction(int $userId, string $action, int $voyageId, array $details): void
     {
         $stmt = $this->db->prepare(
-            'INSERT INTO journal_actions (id_utilisateur, action, entite, id_entite, details) '
+            'INSERT INTO AuditLog (id_utilisateur, action, entite, id_entite, details) '
             . "VALUES (:user_id, :action, 'voyage', :voyage_id, :details)"
         );
         $stmt->execute([
