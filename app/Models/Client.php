@@ -79,17 +79,30 @@ final class Client
         $stmt = $this->db->prepare(
             'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, '
             . 'r.statut_validation, r.statut_paiement, '
+            . 'COALESCE(p.montant_paye, 0) AS montant_paye, '
             . 'v.date_depart, v.heure_depart, g1.ville AS ville_depart, g2.ville AS ville_arrivee '
             . 'FROM reservations r '
             . 'LEFT JOIN voyages v ON v.id = r.id_voyage '
             . 'LEFT JOIN trajets t ON t.id = v.id_trajet '
             . 'LEFT JOIN gares g1 ON g1.id = t.gare_depart '
             . 'LEFT JOIN gares g2 ON g2.id = t.gare_arrivee '
+            . 'LEFT JOIN (SELECT id_reservation, SUM(montant) AS montant_paye FROM paiements '
+            . "WHERE statut = 'paye' GROUP BY id_reservation) p ON p.id_reservation = r.id "
             . 'WHERE r.id_client = :client_id ORDER BY r.date_reservation DESC, r.id DESC'
         );
         $stmt->execute(['client_id' => $clientId]);
+        $reservations = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($reservations as &$reservation) {
+            $reservation['montant_paye'] = (int) $reservation['montant_paye'];
+            $solde = max(0, (int) $reservation['montant_total'] - $reservation['montant_paye']);
+            $reservation['solde'] = $solde;
+            $reservation['statut_paiement'] = $reservation['montant_paye'] === 0
+                ? 'impayee'
+                : ($solde === 0 ? 'payee' : 'partielle');
+        }
+        unset($reservation);
 
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $reservations;
     }
 
     public function create(array $values): int

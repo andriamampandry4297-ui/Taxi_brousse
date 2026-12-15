@@ -38,9 +38,9 @@ Les deux fichiers `002` sont des migrations distinctes et doivent toutes deux pr
 
 Le seed ajoute des comptes administrateur, client et chauffeur, un client sans compte, des gares, trajets, véhicules, départs, réservations et un paiement de démonstration. Il peut être relancé sans recréer les comptes et garde un départ de démonstration futur par horaire. Le relancer réinitialise aussi les mots de passe des comptes de démonstration.
 
-Les demandes de réservation commencent « en attente de validation », sans paiement. L’administrateur peut les valider ou les annuler; un paiement n’est disponible au client qu’après validation. La confirmation est calculée uniquement pour une réservation validée et payée. Les voyages programmés ne peuvent pas être annulés ni supprimés; leurs modifications sont enregistrées dans `journal_actions` et visibles depuis leur historique.
+Une réservation est `en_attente`, `validee` (confirmée après validation de l’acompte requis) ou `annulee`. Sans déclaration de paiement, elle expire après 30 minutes et libère ses places. Une déclaration `a_verifier` suspend cette expiration jusqu’à la décision de l’administrateur. Les paiements sont enregistrés séparément avec leur propre état (`a_verifier`, `paye`, `rejete` ou `rembourse`). Le montant payé et le solde sont calculés à partir des paiements `paye`; un paiement partiel n’est donc pas confondu avec un paiement complet. Le champ `reservations.statut_paiement` reste compatible avec l’ancien schéma et indique seulement si le total est entièrement réglé.
 
-Le bouton de paiement client utilise une **simulation locale** (`SIM-*`) : il enregistre le montant et l’état payé dans SQLite mais ne débite aucun compte. Aucun prestataire de paiement réel n’est configuré.
+Aucun paiement réel n’est traité par l’application. Le client déclare un transfert Mobile Money après l’avoir effectué; l’administrateur vérifie la référence et le montant depuis `/admin/paiements`, puis confirme ou rejette le paiement. Le client ne peut pas marquer lui-même un paiement comme reçu. Le montant de l’acompte est égal au prix d’une place; le client peut aussi déclarer le paiement de tout le solde restant.
 
 Comptes de démonstration (mot de passe commun : `test1234`) :
 

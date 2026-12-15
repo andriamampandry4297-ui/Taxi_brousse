@@ -24,26 +24,6 @@ final class ClientReservationController
         ]);
     }
 
-    public static function pay(int $reservationId): void
-    {
-        Csrf::verifyPost();
-        $result = (new Reservation(Flight::db()))->pay(
-            $reservationId,
-            (int) $_SESSION['user']['id']
-        );
-        [$message, $type] = match ($result) {
-            'paid' => ['Paiement simulé enregistré. Aucun compte bancaire n’a été débité.', 'success'],
-            'settled_without_payment' => ['Cette réservation ne comporte aucun frais à payer.', 'success'],
-            'not_found' => ['Cette réservation est introuvable.', 'error'],
-            'not_validated' => ['Le paiement sera disponible après validation par l’administrateur.', 'error'],
-            'already_paid' => ['Cette réservation est déjà payée.', 'error'],
-            default => ['Le paiement n’a pas pu être enregistré.', 'error'],
-        };
-        $_SESSION['flash'] = $message;
-        $_SESSION['flash_type'] = $type;
-        Flight::redirect('/client/reservations');
-    }
-
     public static function book(int $voyageId): void
     {
         Csrf::verifyPost();
@@ -66,8 +46,13 @@ final class ClientReservationController
         );
         if ($result !== 'created') {
             self::flash(match ($result) {
+                'voyage_not_found' => 'Ce voyage n’existe pas.',
+                'voyage_cancelled' => 'Ce voyage a été annulé.',
+                'voyage_departed' => 'Ce voyage est déjà parti.',
+                'voyage_passed' => 'L’heure de départ de ce voyage est passée.',
                 'voyage_unavailable' => 'Ce voyage n’est plus disponible.',
                 'insufficient_seats' => 'Il ne reste pas assez de places pour votre demande.',
+                'invalid_seats' => 'Choisissez entre 1 et 10 places.',
                 default => 'Votre compte client ne permet pas de faire cette réservation.',
             }, 'error');
             Flight::redirect('/client/voyages');
@@ -83,6 +68,7 @@ final class ClientReservationController
         $operator = trim((string) ($_POST['operateur'] ?? ''));
         $phone = trim((string) ($_POST['numero_payeur'] ?? ''));
         $reference = trim((string) ($_POST['reference'] ?? ''));
+        $paymentChoice = (string) ($_POST['type_paiement'] ?? 'acompte');
         $operators = ['MVola', 'Orange Money', 'Airtel Money'];
         if (!in_array($operator, $operators, true) || strlen($phone) < 6 || strlen($phone) > 20
             || $reference === '' || strlen($reference) > 100) {
@@ -91,12 +77,13 @@ final class ClientReservationController
             return;
         }
         $result = (new Reservation(Flight::db()))->declareDeposit(
-            $reservationId, (int) $_SESSION['user']['id'], $operator, $phone, $reference
+            $reservationId, (int) $_SESSION['user']['id'], $operator, $phone, $reference, $paymentChoice
         );
         self::flash(match ($result) {
             'submitted' => 'Votre paiement est transmis à la coopérative pour vérification.',
             'duplicate_reference' => 'Cette référence de transaction a déjà été utilisée.',
             'already_pending' => 'Un paiement est déjà en cours de vérification pour cette réservation.',
+            'already_paid' => 'Le montant de cette réservation est déjà réglé.',
             'not_payable' => 'Cette réservation ne peut plus recevoir de paiement.',
             default => 'Réservation introuvable.',
         }, $result === 'submitted' ? 'success' : 'error');

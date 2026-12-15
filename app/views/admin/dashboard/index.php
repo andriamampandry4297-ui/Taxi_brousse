@@ -56,6 +56,7 @@ $reservationLink = static fn (array $filters): string =>
     <p>
         <a href="/admin/clients">Clients</a> ·
         <a href="/admin/reservations">Réservations</a> ·
+        <a href="/admin/paiements">Paiements à vérifier</a> ·
         <a href="/admin/voyages">Voyages et chiffre d’affaires par voyage</a> ·
         <a href="/admin/gares">Gares</a> ·
         <a href="/admin/trajets">Trajets</a> ·

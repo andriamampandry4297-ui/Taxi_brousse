@@ -80,17 +80,6 @@ Flight::route('POST /client/voyages/@id/reserver', function (string $id): void {
     }
     ClientReservationController::book($voyageId);
 });
-Flight::route('POST /client/reservations/@id/payer', function (string $id): void {
-    Auth::requireRole('client');
-    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($reservationId === false) {
-        Flight::response()->status(404);
-        Flight::render('errors/404', ['message' => 'Cette réservation est introuvable.']);
-        return;
-    }
-    ClientReservationController::pay($reservationId);
-});
-
 Flight::route('GET /chauffeur', function (): void {
     Auth::requireRole('chauffeur');
     Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace chauffeur']);
@@ -359,4 +348,28 @@ Flight::route('POST /admin/voyages/@id/depart', function (string $id): void {
 Flight::route('GET /admin/reservations', function (): void {
     Auth::requireRole('administrateur');
     AdminReservationController::index();
+});
+Flight::route('GET /admin/paiements', function (): void {
+    Auth::requireRole('administrateur');
+    AdminReservationController::payments();
+});
+Flight::route('POST /admin/paiements/@id/confirmer', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $paymentId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($paymentId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    AdminReservationController::reviewPayment($paymentId, true);
+});
+Flight::route('POST /admin/paiements/@id/rejeter', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $paymentId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($paymentId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    AdminReservationController::reviewPayment($paymentId, false);
 });

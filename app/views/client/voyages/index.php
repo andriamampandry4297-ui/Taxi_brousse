@@ -38,11 +38,12 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
                         <form method="post" action="/client/voyages/<?= (int) $voyage['id'] ?>/reserver">
                             <input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>">
                             <label for="places-<?= (int) $voyage['id'] ?>">Places</label>
-                            <select id="places-<?= (int) $voyage['id'] ?>" name="nombre_places">
+                            <select class="seat-count" id="places-<?= (int) $voyage['id'] ?>" name="nombre_places">
                                 <?php for ($seats = 1; $seats <= min(10, (int) $voyage['places_libres']); $seats++): ?>
                                     <option value="<?= $seats ?>"><?= $seats ?></option>
                                 <?php endfor; ?>
                             </select>
+                            <p>Total estimé : <strong class="booking-total"></strong></p>
                             <button type="submit">Réserver</button>
                         </form>
                     </td>
@@ -51,5 +52,15 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
             </tbody>
         </table>
     <?php endif; ?>
+    <script>
+    document.querySelectorAll('form[action*="/reserver"]').forEach((form) => {
+        const select = form.querySelector('.seat-count');
+        const output = form.querySelector('.booking-total');
+        const unitPrice = Number(form.closest('tr').querySelector('td:nth-child(5)').textContent.replace(/[^0-9]/g, ''));
+        const updateTotal = () => { output.textContent = new Intl.NumberFormat('fr-FR').format(unitPrice * Number(select.value)) + ' Ar'; };
+        select.addEventListener('change', updateTotal);
+        updateTotal();
+    });
+    </script>
 </main></body>
 </html>

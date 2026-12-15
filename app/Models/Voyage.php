@@ -54,8 +54,8 @@ final class Voyage
             . 'SELECT r.id_voyage, COUNT(*) AS total_reservations, '
             . "SUM(CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 1 ELSE 0 END) AS validees_payees, "
             . "SUM(CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'impayee' THEN 1 ELSE 0 END) AS validees_impayees, "
-            . "SUM(CASE WHEN r.statut_paiement = 'payee' THEN COALESCE(p.montant_paye, 0) ELSE 0 END) AS montant_encaisse, "
-            . "SUM(CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'impayee' "
+            . "SUM(CASE WHEN r.statut_validation = 'validee' THEN COALESCE(p.montant_paye, 0) ELSE 0 END) AS montant_encaisse, "
+            . "SUM(CASE WHEN r.statut_validation = 'validee' "
             . 'THEN r.montant_total - COALESCE(p.montant_paye, 0) ELSE 0 END) AS reste_a_encaisser '
             . 'FROM reservations r '
             . 'LEFT JOIN (SELECT id_reservation, SUM(montant) AS montant_paye '
@@ -91,6 +91,7 @@ final class Voyage
 
     public function getAvailableForBooking(): array
     {
+        Reservation::expireStaleReservations($this->db);
         return $this->db->query(
             'SELECT vv.id, vv.date_depart, vv.heure_depart, vv.prix, vv.ville_depart, '
             . 'vv.gare_depart_nom, vv.ville_arrivee, vv.gare_arrivee_nom, vv.immatriculation, '
@@ -104,6 +105,7 @@ final class Voyage
 
     public function countPublic(array $filters): int
     {
+        Reservation::expireStaleReservations($this->db);
         [$where, $parameters] = $this->publicCondition($filters);
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM v_voyages vv JOIN trajets t ON t.id = vv.id_trajet' . $where);
         $stmt->execute($parameters);
@@ -112,6 +114,7 @@ final class Voyage
 
     public function getPublicPage(array $filters, string $sort, string $direction, int $limit, int $offset): array
     {
+        Reservation::expireStaleReservations($this->db);
         $columns = ['date' => 'vv.date_depart', 'prix' => 'vv.prix', 'places' => 'vv.places_libres'];
         $column = $columns[$sort] ?? $columns['date'];
         $direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
@@ -132,6 +135,7 @@ final class Voyage
 
     public function getPublicById(int $id): ?array
     {
+        Reservation::expireStaleReservations($this->db);
         $stmt = $this->db->prepare(
             'SELECT vv.*, t.duree_estimee_min, ve.marque, ve.modele FROM v_voyages vv '
             . 'JOIN trajets t ON t.id = vv.id_trajet JOIN vehicules ve ON ve.id = vv.id_vehicule '
@@ -207,15 +211,6 @@ final class Voyage
             );
             $stmt->execute(['id' => $id]);
 
-            $stmt = $this->db->prepare(
-                "UPDATE reservations SET statut = 'annulee', annulee_le = :cancelled_at "
-                . "WHERE id_voyage = :id AND statut IN ('en_attente', 'confirmee')"
-            );
-            $stmt->execute([
-                'cancelled_at' => date('Y-m-d H:i:s'),
-                'id' => $id,
-            ]);
-            $reservationCount = $stmt->rowCount();
             $this->db->commit();
 
             return 'departed';

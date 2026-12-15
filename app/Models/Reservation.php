@@ -3,6 +3,7 @@
 final class Reservation
 {
     private const CANCELLATION_HOURS = 24;
+    private const HOLD_MINUTES = 30;
     private bool $immediateActive = false;
 
     public function __construct(private PDO $db)
@@ -11,6 +12,7 @@ final class Reservation
 
     public function getAll(array $filters = []): array
     {
+        self::expireStaleReservations($this->db);
         $conditions = [];
         $parameters = [];
         if (($filters['date'] ?? '') !== '') {
@@ -21,9 +23,14 @@ final class Reservation
             $conditions[] = 'r.statut_validation = :validation';
             $parameters['validation'] = $filters['statut_validation'];
         }
-        if (in_array($filters['statut_paiement'] ?? '', ['impayee', 'payee'], true)) {
-            $conditions[] = 'r.statut_paiement = :payment_status';
-            $parameters['payment_status'] = $filters['statut_paiement'];
+        if (in_array($filters['statut_paiement'] ?? '', ['impayee', 'partielle', 'payee'], true)) {
+            $paidAmount = "COALESCE((SELECT SUM(pf.montant) FROM paiements pf "
+                . "WHERE pf.id_reservation = r.id AND pf.statut = 'paye'), 0)";
+            $conditions[] = match ($filters['statut_paiement']) {
+                'impayee' => $paidAmount . ' = 0',
+                'partielle' => $paidAmount . ' > 0 AND ' . $paidAmount . ' < r.montant_total',
+                'payee' => $paidAmount . ' >= r.montant_total',
+            };
         }
         if (($filters['date_paiement'] ?? '') !== '') {
             $conditions[] = "EXISTS (SELECT 1 FROM paiements p WHERE p.id_reservation = r.id "
@@ -35,8 +42,8 @@ final class Reservation
             'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, '
             . 'r.statut_validation, r.statut_paiement, '
             . "CASE WHEN r.statut_validation = 'annulee' THEN 'annulee' "
-            . "WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 'confirmee' "
-            . "WHEN r.statut_validation = 'validee' THEN 'validee' ELSE 'en_attente' END AS statut, "
+            . "WHEN r.statut_validation = 'validee' THEN 'confirmee' "
+            . "ELSE 'en_attente' END AS statut, "
             . 'r.annulee_le, c.nom AS client_nom, c.prenom AS client_prenom, '
             . 'v.date_depart, v.heure_depart, v.statut AS voyage_statut, '
             . 'depart.ville AS depart_ville, arrivee.ville AS arrivee_ville, '
@@ -52,14 +59,14 @@ final class Reservation
 
     public function getForUser(int $userId): array
     {
+        self::expireStaleReservations($this->db);
         $stmt = $this->db->prepare(
             'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, '
             . 'r.statut_validation, r.statut_paiement, '
             . "CASE WHEN r.statut_validation = 'annulee' THEN 'annulee' "
-            . "WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 'confirmee' "
-            . "WHEN r.statut_validation = 'validee' THEN 'validee' ELSE 'en_attente' END AS statut, "
-            . "CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 1 ELSE 0 END AS confirmee, "
-            . 'r.annulee_le, r.motif_annulation, v.date_depart, v.heure_depart, v.statut AS voyage_statut, '
+            . "WHEN r.statut_validation = 'validee' THEN 'confirmee' ELSE 'en_attente' END AS statut, "
+            . "CASE WHEN r.statut_validation = 'validee' THEN 1 ELSE 0 END AS confirmee, "
+            . 'r.annulee_le, r.motif_annulation, v.date_depart, v.heure_depart, v.prix AS prix_unitaire, v.statut AS voyage_statut, '
             . 'depart.ville AS depart_ville, depart.nom AS depart_nom, '
             . 'arrivee.ville AS arrivee_ville, arrivee.nom AS arrivee_nom, '
             . 'COALESCE(SUM(CASE WHEN p.statut = \'paye\' THEN p.montant ELSE 0 END), 0) AS montant_paye, '
@@ -86,10 +93,22 @@ final class Reservation
         return $owner === false || $owner === null ? null : (int) $owner;
     }
 
+    public static function expireStaleReservations(PDO $db): void
+    {
+        $db->exec(
+            "UPDATE reservations SET statut_validation = 'annulee', "
+            . "annulee_le = datetime('now','localtime'), motif_annulation = 'expiree' "
+            . "WHERE statut_validation = 'en_attente' "
+            . "AND datetime(date_reservation, '+" . self::HOLD_MINUTES . " minutes') <= datetime('now','localtime') "
+            . "AND NOT EXISTS (SELECT 1 FROM paiements p "
+            . "WHERE p.id_reservation = reservations.id AND p.statut = 'a_verifier')"
+        );
+    }
+
     public function getCancellationInfo(int $reservationId): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT r.id, r.statut, r.nombre_places, r.montant_total, r.annulee_le, '
+            'SELECT r.id, r.statut_validation AS statut, r.nombre_places, r.montant_total, r.annulee_le, '
             . 'v.date_depart, v.heure_depart, depart.ville AS depart_ville, arrivee.ville AS arrivee_ville '
             . 'FROM reservations r JOIN voyages v ON v.id = r.id_voyage '
             . 'JOIN trajets t ON t.id = v.id_trajet JOIN gares depart ON depart.id = t.gare_depart '
@@ -133,7 +152,7 @@ final class Reservation
             . 'c.nom AS client_nom, c.prenom AS client_prenom '
             . 'FROM paiements p JOIN reservations r ON r.id = p.id_reservation '
             . 'JOIN clients c ON c.id = r.id_client '
-            . "WHERE p.statut = 'paye' AND r.statut = 'annulee' ORDER BY p.id"
+            . "WHERE p.statut = 'paye' AND r.statut_validation = 'annulee' ORDER BY p.id"
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -148,7 +167,7 @@ final class Reservation
             . 'JOIN voyages v ON v.id = r.id_voyage JOIN trajets t ON t.id = v.id_trajet '
             . 'JOIN gares depart ON depart.id = t.gare_depart JOIN gares arrivee ON arrivee.id = t.gare_arrivee '
             . 'LEFT JOIN paiements p ON p.id_reservation = r.id '
-            . "WHERE r.statut = 'confirmee' AND datetime(v.date_depart || ' ' || v.heure_depart) > datetime('now','localtime') "
+            . "WHERE r.statut_validation = 'validee' AND datetime(v.date_depart || ' ' || v.heure_depart) > datetime('now','localtime') "
             . 'GROUP BY r.id ORDER BY v.date_depart, v.heure_depart, r.id'
         )->fetchAll(PDO::FETCH_ASSOC);
         return array_values(array_filter(self::withBalance($rows), static fn (array $row): bool => $row['solde'] > 0));
@@ -157,7 +176,7 @@ final class Reservation
     public function getReceiptForUser(int $reservationId, int $userId): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, r.statut, '
+            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, r.statut_validation AS statut, '
             . 'v.date_depart, v.heure_depart, depart.ville AS depart_ville, depart.nom AS depart_nom, '
             . 'arrivee.ville AS arrivee_ville, arrivee.nom AS arrivee_nom, c.nom, c.prenom, '
             . "COALESCE(SUM(CASE WHEN p.statut = 'paye' THEN p.montant ELSE 0 END), 0) AS montant_paye "
@@ -166,7 +185,7 @@ final class Reservation
             . 'JOIN gares depart ON depart.id = t.gare_depart JOIN gares arrivee ON arrivee.id = t.gare_arrivee '
             . 'LEFT JOIN paiements p ON p.id_reservation = r.id '
             . 'WHERE r.id = :reservation AND c.id_utilisateur = :user_id '
-            . 'GROUP BY r.id HAVING r.statut = \'confirmee\' AND montant_paye >= r.montant_total'
+            . 'GROUP BY r.id HAVING r.statut_validation = \'validee\' AND montant_paye > 0'
         );
         $stmt->execute(['reservation' => $reservationId, 'user_id' => $userId]);
         $receipt = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -186,6 +205,11 @@ final class Reservation
     {
         $this->beginImmediate();
         try {
+            self::expireStaleReservations($this->db);
+            if ($seats < 1 || $seats > 10) {
+                $this->rollbackImmediate();
+                return 'invalid_seats';
+            }
             $stmt = $this->db->prepare(
                 'SELECT id FROM clients WHERE id = :client_id AND id_utilisateur = :user_id AND supprime_le IS NULL'
             );
@@ -195,17 +219,29 @@ final class Reservation
                 return 'client_unavailable';
             }
             $stmt = $this->db->prepare(
-                'SELECT v.statut, v.date_depart, v.heure_depart, v.prix, ve.capacite '
+                'SELECT v.statut, v.date_depart, v.heure_depart, v.date_depart_effectif, v.prix, ve.capacite '
                 . 'FROM voyages v JOIN vehicules ve ON ve.id = v.id_vehicule '
                 . 'WHERE v.id = :id'
             );
             $stmt->execute(['id' => $voyageId]);
             $voyage = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (
-                !$voyage
-                || $voyage['statut'] !== 'programme'
-                || strtotime($voyage['date_depart'] . ' ' . $voyage['heure_depart']) <= time()
-            ) {
+            if (!$voyage) {
+                $this->rollbackImmediate();
+                return 'voyage_not_found';
+            }
+            if ($voyage['statut'] === 'annule') {
+                $this->rollbackImmediate();
+                return 'voyage_cancelled';
+            }
+            if ($voyage['date_depart_effectif'] !== null) {
+                $this->rollbackImmediate();
+                return 'voyage_departed';
+            }
+            if (strtotime($voyage['date_depart'] . ' ' . $voyage['heure_depart']) <= time()) {
+                $this->rollbackImmediate();
+                return 'voyage_passed';
+            }
+            if ($voyage['statut'] !== 'programme') {
                 $this->rollbackImmediate();
                 return 'voyage_unavailable';
             }
@@ -239,12 +275,21 @@ final class Reservation
         }
     }
 
-    public function declareDeposit(int $reservationId, int $userId, string $operator, string $phone, string $reference): string
+    public function declareDeposit(
+        int $reservationId,
+        int $userId,
+        string $operator,
+        string $phone,
+        string $reference,
+        string $paymentChoice = 'acompte'
+    ): string
     {
         $this->beginImmediate();
         try {
+            self::expireStaleReservations($this->db);
             $stmt = $this->db->prepare(
-                'SELECT r.id, r.statut, r.id_voyage, r.montant_total, r.nombre_places, v.date_depart, v.heure_depart '
+                'SELECT r.id, r.statut_validation AS statut, r.id_voyage, r.montant_total, r.nombre_places, '
+                . 'v.date_depart, v.heure_depart, v.date_depart_effectif, v.statut AS voyage_statut '
                 . 'FROM reservations r JOIN clients c ON c.id = r.id_client '
                 . 'JOIN voyages v ON v.id = r.id_voyage '
                 . 'WHERE r.id = :id AND c.id_utilisateur = :user_id AND c.supprime_le IS NULL'
@@ -255,8 +300,11 @@ final class Reservation
                 $this->rollbackImmediate();
                 return 'not_found';
             }
-            if ($reservation['statut'] !== 'en_attente'
-                || strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']) <= time()) {
+            if (!in_array($reservation['statut'], ['en_attente', 'validee'], true)
+                || $reservation['voyage_statut'] !== 'programme'
+                || $reservation['date_depart_effectif'] !== null
+                || strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']) <= time()
+                || !in_array($paymentChoice, ['acompte', 'solde_complet'], true)) {
                 $this->rollbackImmediate();
                 return 'not_payable';
             }
@@ -269,12 +317,29 @@ final class Reservation
                 return 'already_pending';
             }
             $stmt = $this->db->prepare(
+                "SELECT COALESCE(SUM(montant), 0) FROM paiements "
+                . "WHERE id_reservation = :id AND statut = 'paye'"
+            );
+            $stmt->execute(['id' => $reservationId]);
+            $paid = (int) $stmt->fetchColumn();
+            $balance = max(0, (int) $reservation['montant_total'] - $paid);
+            if ($balance === 0) {
+                $this->rollbackImmediate();
+                return 'already_paid';
+            }
+            $oneSeatPrice = intdiv((int) $reservation['montant_total'], (int) $reservation['nombre_places']);
+            $amount = $paymentChoice === 'solde_complet' ? $balance : min($oneSeatPrice, $balance);
+            if ($amount <= 0) {
+                $this->rollbackImmediate();
+                return 'not_payable';
+            }
+            $stmt = $this->db->prepare(
                 "INSERT INTO paiements (id_reservation, montant, mode, statut, operateur, numero_payeur, reference) "
                 . "VALUES (:reservation, :amount, 'mobile_money', 'a_verifier', :operator, :phone, :reference)"
             );
             $stmt->execute([
                 'reservation' => $reservationId,
-                'amount' => intdiv((int) $reservation['montant_total'], (int) $reservation['nombre_places']),
+                'amount' => $amount,
                 'operator' => $operator, 'phone' => $phone, 'reference' => $reference,
             ]);
             $this->commitImmediate();
@@ -297,7 +362,10 @@ final class Reservation
         try {
             $stmt = $this->db->prepare(
                 "SELECT p.id, p.id_reservation, p.montant, r.montant_total, r.nombre_places, "
-                . 'r.statut AS reservation_statut, v.date_depart, v.heure_depart '
+                . 'r.statut_validation AS reservation_statut, v.date_depart, v.heure_depart, '
+                . 'v.statut AS voyage_statut, v.date_depart_effectif, '
+                . "COALESCE((SELECT SUM(p2.montant) FROM paiements p2 "
+                . "WHERE p2.id_reservation = r.id AND p2.statut = 'paye'), 0) AS deja_paye "
                 . 'FROM paiements p JOIN reservations r ON r.id = p.id_reservation '
                 . 'JOIN voyages v ON v.id = r.id_voyage WHERE p.id = :id AND p.statut = \'a_verifier\''
             );
@@ -307,14 +375,24 @@ final class Reservation
                 $this->rollbackImmediate();
                 return 'not_pending';
             }
-            if ($approve && ($payment['reservation_statut'] !== 'en_attente'
+            if ($approve && (!in_array($payment['reservation_statut'], ['en_attente', 'validee'], true)
+                || $payment['voyage_statut'] !== 'programme'
+                || $payment['date_depart_effectif'] !== null
                 || strtotime($payment['date_depart'] . ' ' . $payment['heure_depart']) <= time())) {
                 $this->rollbackImmediate();
                 return 'reservation_unavailable';
             }
-            if ($approve && (int) $payment['montant'] !== intdiv((int) $payment['montant_total'], (int) $payment['nombre_places'])) {
-                $this->rollbackImmediate();
-                return 'amount_mismatch';
+            if ($approve) {
+                $balance = max(0, (int) $payment['montant_total'] - (int) $payment['deja_paye']);
+                $oneSeatPrice = intdiv((int) $payment['montant_total'], (int) $payment['nombre_places']);
+                $paidAfterReview = (int) $payment['deja_paye'] + (int) $payment['montant'];
+                $isAllowedAmount = (int) $payment['montant'] === $balance
+                    || (int) $payment['montant'] === min($oneSeatPrice, $balance);
+                if (!$isAllowedAmount || (int) $payment['montant'] > $balance
+                    || ($payment['reservation_statut'] === 'en_attente' && $paidAfterReview < $oneSeatPrice)) {
+                    $this->rollbackImmediate();
+                    return 'amount_mismatch';
+                }
             }
             $status = $approve ? 'paye' : 'rejete';
             $stmt = $this->db->prepare(
@@ -322,14 +400,18 @@ final class Reservation
                 . "verifie_le = datetime('now','localtime') WHERE id = :id AND statut = 'a_verifier'"
             );
             $stmt->execute(['status' => $status, 'admin' => $adminId, 'id' => $paymentId]);
-            if ($approve) {
+            if ($approve && $payment['reservation_statut'] === 'en_attente') {
                 $stmt = $this->db->prepare(
-                    "UPDATE reservations SET statut = 'confirmee' WHERE id = :id AND statut = 'en_attente'"
+                    "UPDATE reservations SET statut_validation = 'validee' "
+                    . "WHERE id = :id AND statut_validation = 'en_attente'"
                 );
                 $stmt->execute(['id' => $payment['id_reservation']]);
                 if ($stmt->rowCount() !== 1) {
                     throw new RuntimeException('La réservation a changé pendant la vérification.');
                 }
+            }
+            if ($approve) {
+                $this->refreshPaymentStatus((int) $payment['id_reservation']);
             }
             $this->commitImmediate();
             return $status;
@@ -344,7 +426,7 @@ final class Reservation
         $this->beginImmediate();
         try {
             $stmt = $this->db->prepare(
-                "SELECT r.montant_total, r.statut, v.date_depart, v.heure_depart FROM reservations r "
+                "SELECT r.montant_total, r.statut_validation AS statut, v.date_depart, v.heure_depart FROM reservations r "
                 . 'JOIN voyages v ON v.id = r.id_voyage WHERE r.id = :id'
             );
             $stmt->execute(['id' => $reservationId]);
@@ -353,7 +435,7 @@ final class Reservation
                 $this->rollbackImmediate();
                 return 'not_found';
             }
-            if ($reservation['statut'] !== 'confirmee'
+            if ($reservation['statut'] !== 'validee'
                 || strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']) <= time()) {
                 $this->rollbackImmediate();
                 return 'not_collectable';
@@ -372,6 +454,7 @@ final class Reservation
                 . "VALUES (:reservation, :amount, 'caisse', 'paye', :admin, datetime('now','localtime'))"
             );
             $stmt->execute(['reservation' => $reservationId, 'amount' => $balance, 'admin' => $adminId]);
+            $this->refreshPaymentStatus($reservationId);
             $this->commitImmediate();
             return 'collected';
         } catch (Throwable $exception) {
@@ -385,10 +468,16 @@ final class Reservation
         $stmt = $this->db->prepare(
             "UPDATE paiements SET statut = 'rembourse', verifie_par = :admin, "
             . "verifie_le = datetime('now','localtime') WHERE id = :id AND statut = 'paye' "
-            . "AND EXISTS (SELECT 1 FROM reservations r WHERE r.id = paiements.id_reservation AND r.statut = 'annulee')"
+            . "AND EXISTS (SELECT 1 FROM reservations r WHERE r.id = paiements.id_reservation AND r.statut_validation = 'annulee')"
         );
         $stmt->execute(['admin' => $adminId, 'id' => $paymentId]);
-        return $stmt->rowCount() === 1 ? 'refunded' : 'not_refundable';
+        if ($stmt->rowCount() !== 1) {
+            return 'not_refundable';
+        }
+        $stmt = $this->db->prepare('SELECT id_reservation FROM paiements WHERE id = :id');
+        $stmt->execute(['id' => $paymentId]);
+        $this->refreshPaymentStatus((int) $stmt->fetchColumn());
+        return 'refunded';
     }
 
     public function cancelForUser(int $reservationId, int $userId): string
@@ -396,7 +485,7 @@ final class Reservation
         $this->beginImmediate();
         try {
             $stmt = $this->db->prepare(
-                'SELECT r.id, r.statut, v.date_depart, v.heure_depart FROM reservations r '
+                'SELECT r.id, r.statut_validation AS statut, v.date_depart, v.heure_depart FROM reservations r '
                 . 'JOIN clients c ON c.id = r.id_client JOIN voyages v ON v.id = r.id_voyage '
                 . 'WHERE r.id = :id AND c.id_utilisateur = :user_id AND c.supprime_le IS NULL'
             );
@@ -420,8 +509,8 @@ final class Reservation
                 return 'payment_pending';
             }
             $stmt = $this->db->prepare(
-                "UPDATE reservations SET statut = 'annulee', annulee_le = datetime('now','localtime'), "
-                . "motif_annulation = 'client' WHERE id = :id AND statut IN ('en_attente','confirmee')"
+                "UPDATE reservations SET statut_validation = 'annulee', annulee_le = datetime('now','localtime'), "
+                . "motif_annulation = 'client' WHERE id = :id AND statut_validation IN ('en_attente','validee')"
             );
             $stmt->execute(['id' => $reservationId]);
             $this->commitImmediate();
@@ -437,7 +526,7 @@ final class Reservation
         $this->beginImmediate();
         try {
             $stmt = $this->db->prepare(
-                'SELECT r.statut, v.date_depart, v.heure_depart FROM reservations r '
+                'SELECT r.statut_validation AS statut, v.date_depart, v.heure_depart FROM reservations r '
                 . 'JOIN voyages v ON v.id = r.id_voyage WHERE r.id = :id'
             );
             $stmt->execute(['id' => $reservationId]);
@@ -459,7 +548,7 @@ final class Reservation
                 . "verifie_le = datetime('now','localtime') WHERE id_reservation = :id AND statut = 'a_verifier'"
             )->execute(['id' => $reservationId, 'admin' => $adminId]);
             $this->db->prepare(
-                "UPDATE reservations SET statut = 'annulee', annulee_le = datetime('now','localtime'), "
+                "UPDATE reservations SET statut_validation = 'annulee', annulee_le = datetime('now','localtime'), "
                 . "motif_annulation = 'admin' WHERE id = :id"
             )->execute(['id' => $reservationId]);
             $this->commitImmediate();
@@ -498,7 +587,7 @@ final class Reservation
 
     private static function cancellationEligibility(array $reservation): string
     {
-        if (!in_array($reservation['statut'], ['en_attente', 'confirmee'], true)) {
+        if (!in_array($reservation['statut'], ['en_attente', 'validee'], true)) {
             return 'already_cancelled';
         }
         $departure = strtotime($reservation['date_depart'] . ' ' . $reservation['heure_depart']);
@@ -516,9 +605,23 @@ final class Reservation
         foreach ($rows as &$row) {
             $row['montant_paye'] = (int) $row['montant_paye'];
             $row['solde'] = max(0, (int) $row['montant_total'] - $row['montant_paye']);
+            $row['statut_paiement'] = $row['montant_paye'] <= 0
+                ? 'impayee'
+                : ($row['solde'] === 0 ? 'payee' : 'partielle');
         }
         unset($row);
         return $rows;
+    }
+
+    private function refreshPaymentStatus(int $reservationId): void
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE reservations SET statut_paiement = CASE WHEN "
+            . "COALESCE((SELECT SUM(p.montant) FROM paiements p "
+            . "WHERE p.id_reservation = reservations.id AND p.statut = 'paye'), 0) >= montant_total "
+            . "THEN 'payee' ELSE 'impayee' END WHERE id = :id"
+        );
+        $stmt->execute(['id' => $reservationId]);
     }
 
     public function approve(int $id, int $adminId): string
@@ -531,79 +634,12 @@ final class Reservation
         return $this->changeValidationStatus($id, $adminId, 'annulee');
     }
 
-    public function pay(int $id, int $userId): string
-    {
-        $this->db->beginTransaction();
-        try {
-            $stmt = $this->db->prepare(
-                'SELECT r.statut_validation, r.statut_paiement, r.montant_total '
-                . 'FROM reservations r JOIN clients c ON c.id = r.id_client '
-                . 'WHERE r.id = :id AND c.id_utilisateur = :user_id'
-            );
-            $stmt->execute(['id' => $id, 'user_id' => $userId]);
-            $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (!$reservation) {
-                $this->db->rollBack();
-                return 'not_found';
-            }
-            if ($reservation['statut_validation'] !== 'validee') {
-                $this->db->rollBack();
-                return 'not_validated';
-            }
-            if ($reservation['statut_paiement'] === 'payee') {
-                $this->db->rollBack();
-                return 'already_paid';
-            }
-
-            $amount = (int) $reservation['montant_total'];
-            if ($amount > 0) {
-                $stmt = $this->db->prepare(
-                    "INSERT INTO paiements (id_reservation, montant, mode, statut, reference, verifie_le) "
-                    . "VALUES (:reservation_id, :amount, 'mobile_money', 'paye', :reference, :paid_at)"
-                );
-                $stmt->execute([
-                    'reservation_id' => $id,
-                    'amount' => $amount,
-                    'reference' => 'SIM-' . bin2hex(random_bytes(8)),
-                    'paid_at' => date('Y-m-d H:i:s'),
-                ]);
-            }
-            $stmt = $this->db->prepare(
-                "UPDATE reservations SET statut_paiement = 'payee' "
-                . "WHERE id = :id AND statut_validation = 'validee' AND statut_paiement = 'impayee'"
-            );
-            $stmt->execute(['id' => $id]);
-            if ($stmt->rowCount() !== 1) {
-                throw new RuntimeException('La réservation a changé pendant le paiement.');
-            }
-            $this->logAction(
-                $userId,
-                $amount > 0 ? 'reservation.paiement_simule' : 'reservation.gratuite_soldee',
-                'reservation',
-                $id,
-                [
-                    'montant' => $amount,
-                    'mode' => $amount > 0 ? 'en_ligne' : 'aucun_paiement_requis',
-                    'simulation' => $amount > 0,
-                ]
-            );
-            $this->db->commit();
-
-            return $amount > 0 ? 'paid' : 'settled_without_payment';
-        } catch (Throwable $exception) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $exception;
-        }
-    }
-
     private function changeValidationStatus(int $id, int $adminId, string $newStatus): string
     {
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare(
-                'SELECT statut_validation, id_voyage FROM reservations WHERE id = :id'
+                'SELECT statut_validation, id_voyage, montant_total, nombre_places FROM reservations WHERE id = :id'
             );
             $stmt->execute(['id' => $id]);
             $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -619,6 +655,16 @@ final class Reservation
                 if ($reservation['statut_validation'] !== 'en_attente') {
                     $this->db->rollBack();
                     return 'not_pending';
+                }
+                $stmt = $this->db->prepare(
+                    "SELECT COALESCE(SUM(montant), 0) FROM paiements "
+                    . "WHERE id_reservation = :id AND statut = 'paye'"
+                );
+                $stmt->execute(['id' => $id]);
+                $minimumDeposit = intdiv((int) $reservation['montant_total'], (int) $reservation['nombre_places']);
+                if ((int) $stmt->fetchColumn() < $minimumDeposit) {
+                    $this->db->rollBack();
+                    return 'payment_required';
                 }
                 $stmt = $this->db->prepare(
                     "SELECT statut FROM voyages WHERE id = :id"
