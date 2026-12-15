@@ -36,5 +36,5 @@ Flight::register('db', 'PDO', [
 Flight::db()->exec('PRAGMA foreign_keys = ON');
 
 require_once __DIR__ . '/routes.php';
-
+require_once __DIR__ . '/controllers/ApiVoyage.php';
 Flight::start();

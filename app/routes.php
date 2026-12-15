@@ -340,3 +340,11 @@ Flight::route('POST /admin/reservations/@id/annuler', function (string $id): voi
     }
     AdminReservationController::cancel($reservationId);
 });
+
+
+
+// API REST - Voyages
+Flight::route(
+    'GET /api/v1/voyages',
+    [ApiVoyage::class, 'index']
+);
