@@ -89,6 +89,7 @@ CREATE TABLE voyages (
     id_chauffeur INTEGER NOT NULL REFERENCES chauffeurs(id) ON DELETE RESTRICT,
     date_depart  TEXT NOT NULL CHECK (date_depart  GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
     heure_depart TEXT NOT NULL CHECK (heure_depart GLOB '[0-9][0-9]:[0-9][0-9]'),
+    date_depart_effectif TEXT,
     prix         INTEGER NOT NULL CHECK (prix >= 0),                                   -- en Ariary, par place
     statut       TEXT NOT NULL DEFAULT 'programme' CHECK (statut IN ('programme','annule','termine')),
     cree_par     INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
@@ -106,7 +107,10 @@ CREATE TABLE reservations (
     date_reservation TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     nombre_places    INTEGER NOT NULL CHECK (nombre_places BETWEEN 1 AND 10),
     montant_total    INTEGER NOT NULL CHECK (montant_total >= 0),
-    statut           TEXT NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','confirmee','annulee')),
+    statut_validation TEXT NOT NULL DEFAULT 'en_attente'
+                      CHECK (statut_validation IN ('en_attente','validee','annulee')),
+    statut_paiement  TEXT NOT NULL DEFAULT 'impayee'
+                     CHECK (statut_paiement IN ('impayee','payee')),
     annulee_le       TEXT,
     cree_par         INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL    -- client lui-même ou administrateur au guichet
 );
@@ -136,9 +140,10 @@ CREATE TABLE journal_actions (
 );
 
 -- VUE : places libres de chaque voyage (une seule requête groupée, pas de N+1)
--- Une réservation en attente ou confirmée occupe ses places ; une annulée les libère.
+-- Une réservation en attente de validation ou validée occupe ses places ; une annulée les libère.
 CREATE VIEW v_voyages AS
-SELECT v.id, v.id_trajet, v.id_vehicule, v.id_chauffeur, v.date_depart, v.heure_depart, v.prix, v.statut,
+SELECT v.id, v.id_trajet, v.id_vehicule, v.id_chauffeur, v.date_depart, v.heure_depart,
+       v.date_depart_effectif, v.prix, v.statut,
        g1.ville AS ville_depart, g1.nom AS gare_depart_nom,
        g2.ville AS ville_arrivee, g2.nom AS gare_arrivee_nom,
        ve.immatriculation, ve.capacite,
@@ -150,5 +155,5 @@ JOIN gares    g1 ON g1.id = t.gare_depart
 JOIN gares    g2 ON g2.id = t.gare_arrivee
 JOIN vehicules ve ON ve.id = v.id_vehicule
 LEFT JOIN (SELECT id_voyage, SUM(nombre_places) AS places_prises
-           FROM reservations WHERE statut IN ('en_attente','confirmee')
+           FROM reservations WHERE statut_validation IN ('en_attente','validee')
            GROUP BY id_voyage) r ON r.id_voyage = v.id;

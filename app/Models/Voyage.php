@@ -34,17 +34,34 @@ final class Voyage
         $sortDirection = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
         [$where, $parameters] = $this->filterCondition($filters);
         $stmt = $this->db->prepare(
-            'SELECT v.id, v.date_depart, v.heure_depart, v.prix, v.statut, '
+            'SELECT v.id, v.date_depart, v.heure_depart, v.date_depart_effectif, v.prix, v.statut, '
             . 't.duree_estimee_min, depart.nom AS depart_nom, depart.ville AS depart_ville, '
             . 'arrivee.nom AS arrivee_nom, arrivee.ville AS arrivee_ville, '
-            . 've.immatriculation, u.nom AS chauffeur_nom '
+            . 've.immatriculation, u.nom AS chauffeur_nom, '
+            . 'COALESCE(stats.total_reservations, 0) AS total_reservations, '
+            . 'COALESCE(stats.validees_payees, 0) AS validees_payees, '
+            . 'COALESCE(stats.validees_impayees, 0) AS validees_impayees, '
+            . 'COALESCE(stats.montant_encaisse, 0) AS montant_encaisse, '
+            . 'COALESCE(stats.reste_a_encaisser, 0) AS reste_a_encaisser '
             . 'FROM voyages v '
             . 'JOIN trajets t ON t.id = v.id_trajet '
             . 'JOIN gares depart ON depart.id = t.gare_depart '
             . 'JOIN gares arrivee ON arrivee.id = t.gare_arrivee '
             . 'JOIN vehicules ve ON ve.id = v.id_vehicule '
             . 'JOIN chauffeurs ch ON ch.id = v.id_chauffeur '
-            . 'JOIN utilisateurs u ON u.id = ch.id_utilisateur'
+            . 'JOIN utilisateurs u ON u.id = ch.id_utilisateur '
+            . 'LEFT JOIN ('
+            . 'SELECT r.id_voyage, COUNT(*) AS total_reservations, '
+            . "SUM(CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'payee' THEN 1 ELSE 0 END) AS validees_payees, "
+            . "SUM(CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'impayee' THEN 1 ELSE 0 END) AS validees_impayees, "
+            . "SUM(CASE WHEN r.statut_paiement = 'payee' THEN COALESCE(p.montant_paye, 0) ELSE 0 END) AS montant_encaisse, "
+            . "SUM(CASE WHEN r.statut_validation = 'validee' AND r.statut_paiement = 'impayee' "
+            . 'THEN r.montant_total - COALESCE(p.montant_paye, 0) ELSE 0 END) AS reste_a_encaisser '
+            . 'FROM reservations r '
+            . 'LEFT JOIN (SELECT id_reservation, SUM(montant) AS montant_paye '
+            . "FROM paiements WHERE statut = 'paye' GROUP BY id_reservation) p "
+            . 'ON p.id_reservation = r.id '
+            . 'GROUP BY r.id_voyage) stats ON stats.id_voyage = v.id'
             . $where
             . ' ORDER BY ' . $sortColumn . ' ' . $sortDirection . ', v.id DESC'
             . ' LIMIT :limit OFFSET :offset'
@@ -62,7 +79,8 @@ final class Voyage
     public function getById(int $id): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT id, id_trajet, id_vehicule, id_chauffeur, date_depart, heure_depart, prix, statut '
+            'SELECT id, id_trajet, id_vehicule, id_chauffeur, date_depart, heure_depart, '
+            . 'date_depart_effectif, prix, statut '
             . 'FROM voyages WHERE id = :id'
         );
         $stmt->execute(['id' => $id]);
@@ -78,7 +96,7 @@ final class Voyage
             . 'vv.gare_depart_nom, vv.ville_arrivee, vv.gare_arrivee_nom, vv.immatriculation, '
             . 'vv.capacite, vv.places_libres, t.duree_estimee_min '
             . 'FROM v_voyages vv JOIN trajets t ON t.id = vv.id_trajet '
-            . "WHERE vv.statut = 'programme' AND vv.places_libres > 0 "
+            . "WHERE vv.statut = 'programme' AND vv.date_depart_effectif IS NULL AND vv.places_libres > 0 "
             . "AND datetime(vv.date_depart || ' ' || vv.heure_depart) > datetime('now', 'localtime') "
             . 'ORDER BY vv.date_depart, vv.heure_depart'
         )->fetchAll(PDO::FETCH_ASSOC);
@@ -117,7 +135,7 @@ final class Voyage
         $stmt = $this->db->prepare(
             'SELECT vv.*, t.duree_estimee_min, ve.marque, ve.modele FROM v_voyages vv '
             . 'JOIN trajets t ON t.id = vv.id_trajet JOIN vehicules ve ON ve.id = vv.id_vehicule '
-            . "WHERE vv.id = :id AND vv.statut = 'programme' "
+            . "WHERE vv.id = :id AND vv.statut = 'programme' AND vv.date_depart_effectif IS NULL "
             . "AND datetime(vv.date_depart || ' ' || vv.heure_depart) > datetime('now', 'localtime')"
         );
         $stmt->execute(['id' => $id]);
@@ -129,6 +147,7 @@ final class Voyage
     {
         $conditions = [
             "vv.statut = 'programme'",
+            'vv.date_depart_effectif IS NULL',
             "datetime(vv.date_depart || ' ' || vv.heure_depart) > datetime('now', 'localtime')",
         ];
         $parameters = [];
@@ -150,44 +169,52 @@ final class Voyage
         return $this->save($values, $createdBy, null);
     }
 
-    public function update(int $id, array $values): string
+    public function update(int $id, array $values, int $updatedBy): string
     {
-        return $this->save($values, null, $id);
+        return $this->save($values, $updatedBy, $id);
     }
 
-    public function cancel(int $id): ?array
+    public function markDeparted(int $id, int $userId): string
     {
         $this->db->beginTransaction();
         try {
-            $stmt = $this->db->prepare('SELECT statut FROM voyages WHERE id = :id');
-            $stmt->execute(['id' => $id]);
-            $status = $stmt->fetchColumn();
-            if ($status === false) {
-                $this->db->rollBack();
-                return null;
-            }
-            if ($status !== 'programme') {
-                $this->db->rollBack();
-                return ['cancelled' => false, 'reservations_cancelled' => 0];
-            }
-
             $stmt = $this->db->prepare(
-                "UPDATE voyages SET statut = 'annule' WHERE id = :id AND statut = 'programme'"
+                'SELECT statut, date_depart, heure_depart, date_depart_effectif FROM voyages WHERE id = :id'
             );
             $stmt->execute(['id' => $id]);
+            $voyage = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$voyage) {
+                $this->db->rollBack();
+                return 'not_found';
+            }
+            if ($voyage['statut'] !== 'programme') {
+                $this->db->rollBack();
+                return 'not_programmed';
+            }
+            if ($voyage['date_depart_effectif'] !== null) {
+                $this->db->rollBack();
+                return 'already_departed';
+            }
+            if (strtotime($voyage['date_depart'] . ' ' . $voyage['heure_depart']) > time()) {
+                $this->db->rollBack();
+                return 'not_ready';
+            }
 
+            $departedAt = date('Y-m-d H:i:s');
             $stmt = $this->db->prepare(
-                "UPDATE reservations SET statut = 'annulee', annulee_le = :cancelled_at "
-                . "WHERE id_voyage = :id AND statut IN ('en_attente', 'confirmee')"
+                'UPDATE voyages SET date_depart_effectif = :departed_at '
+                . 'WHERE id = :id AND statut = \'programme\' AND date_depart_effectif IS NULL'
             );
-            $stmt->execute([
-                'cancelled_at' => date('Y-m-d H:i:s'),
-                'id' => $id,
+            $stmt->execute(['departed_at' => $departedAt, 'id' => $id]);
+            if ($stmt->rowCount() !== 1) {
+                throw new RuntimeException('Le voyage a changé pendant l’enregistrement du départ.');
+            }
+            $this->logAction($userId, 'voyage.depart_effectue', $id, [
+                'date_depart_effectif' => $departedAt,
             ]);
-            $reservationCount = $stmt->rowCount();
             $this->db->commit();
 
-            return ['cancelled' => true, 'reservations_cancelled' => $reservationCount];
+            return 'departed';
         } catch (Throwable $exception) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -221,7 +248,24 @@ final class Voyage
                     'prix' => $values['prix'],
                     'created_by' => $createdBy,
                 ]);
+                $this->logAction(
+                    (int) $createdBy,
+                    'voyage.programme',
+                    (int) $this->db->lastInsertId(),
+                    $values
+                );
             } else {
+                $stmt = $this->db->prepare('SELECT * FROM voyages WHERE id = :id');
+                $stmt->execute(['id' => $id]);
+                $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$existing) {
+                    $this->db->rollBack();
+                    return 'not_found';
+                }
+                if ($existing['statut'] !== 'programme' || $existing['date_depart_effectif'] !== null) {
+                    $this->db->rollBack();
+                    return 'not_editable';
+                }
                 $stmt = $this->db->prepare(
                     'UPDATE voyages SET id_trajet = :trajet, id_vehicule = :vehicule, '
                     . 'id_chauffeur = :chauffeur, date_depart = :date, heure_depart = :heure, '
@@ -236,6 +280,17 @@ final class Voyage
                     'prix' => $values['prix'],
                     'id' => $id,
                 ]);
+                $changes = [];
+                foreach (['id_trajet', 'id_vehicule', 'id_chauffeur', 'date_depart', 'heure_depart', 'prix'] as $field) {
+                    $oldValue = (string) $existing[$field];
+                    $newValue = (string) $values[$field];
+                    if ($oldValue !== $newValue) {
+                        $changes[$field] = ['ancien' => $oldValue, 'nouveau' => $newValue];
+                    }
+                }
+                if ($changes !== []) {
+                    $this->logAction((int) $createdBy, 'voyage.modifie', $id, $changes);
+                }
             }
             $this->db->commit();
 
@@ -326,7 +381,26 @@ final class Voyage
             $conditions[] = 'v.id_trajet = :trajet_id';
             $parameters['trajet_id'] = (int) $filters['id_trajet'];
         }
+        if (($filters['depart'] ?? '') === '1') {
+            $conditions[] = "(v.date_depart_effectif IS NOT NULL OR v.statut = 'termine')";
+        } elseif (($filters['depart'] ?? '') === '0') {
+            $conditions[] = "v.statut = 'programme' AND v.date_depart_effectif IS NULL";
+        }
 
         return [$conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions), $parameters];
+    }
+
+    private function logAction(int $userId, string $action, int $voyageId, array $details): void
+    {
+        $stmt = $this->db->prepare(
+            'INSERT INTO journal_actions (id_utilisateur, action, entite, id_entite, details) '
+            . "VALUES (:user_id, :action, 'voyage', :voyage_id, :details)"
+        );
+        $stmt->execute([
+            'user_id' => $userId,
+            'action' => $action,
+            'voyage_id' => $voyageId,
+            'details' => json_encode($details, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ]);
     }
 }

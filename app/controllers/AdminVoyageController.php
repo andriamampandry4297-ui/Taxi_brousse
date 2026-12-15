@@ -13,6 +13,9 @@ final class AdminVoyageController
                 ? (string) $_GET['statut']
                 : '',
             'id_trajet' => self::validFilterId((string) ($_GET['id_trajet'] ?? '')),
+            'depart' => in_array($_GET['depart'] ?? '', ['0', '1'], true)
+                ? (string) $_GET['depart']
+                : '',
         ];
         $sortKey = in_array($_GET['tri'] ?? '', ['date_depart', 'heure_depart', 'statut', 'prix'], true)
             ? (string) $_GET['tri']
@@ -82,7 +85,7 @@ final class AdminVoyageController
             self::notFound();
             return;
         }
-        if ($voyage['statut'] !== 'programme') {
+        if ($voyage['statut'] !== 'programme' || $voyage['date_depart_effectif'] !== null) {
             $_SESSION['flash'] = 'Seuls les voyages programmés peuvent être modifiés.';
             $_SESSION['flash_type'] = 'error';
             Flight::redirect('/admin/voyages');
@@ -100,7 +103,7 @@ final class AdminVoyageController
             self::notFound();
             return;
         }
-        if ($voyage['statut'] !== 'programme') {
+        if ($voyage['statut'] !== 'programme' || $voyage['date_depart_effectif'] !== null) {
             $_SESSION['flash'] = 'Seuls les voyages programmés peuvent être modifiés.';
             $_SESSION['flash_type'] = 'error';
             Flight::redirect('/admin/voyages');
@@ -114,7 +117,7 @@ final class AdminVoyageController
             return;
         }
 
-        $result = self::model()->update($id, $values);
+        $result = self::model()->update($id, $values, (int) $_SESSION['user']['id']);
         if ($result !== 'saved') {
             self::renderForm($values, self::scheduleErrors($result), 'edit', $id);
             return;
@@ -125,27 +128,44 @@ final class AdminVoyageController
         Flight::redirect('/admin/voyages');
     }
 
-    public static function cancel(int $id): void
+    public static function history(int $id): void
     {
-        Csrf::verifyPost();
-        $result = self::model()->cancel($id);
-        if ($result === null) {
+        $voyage = self::model()->getById($id);
+        if ($voyage === null) {
             self::notFound();
             return;
         }
-        if (!$result['cancelled']) {
-            $_SESSION['flash'] = 'Ce voyage n’est plus programmé et ne peut pas être annulé.';
-            $_SESSION['flash_type'] = 'error';
-            Flight::redirect('/admin/voyages');
+        $stmt = Flight::db()->prepare(
+            'SELECT j.action, j.details, j.cree_le, u.nom AS utilisateur_nom '
+            . 'FROM journal_actions j LEFT JOIN utilisateurs u ON u.id = j.id_utilisateur '
+            . "WHERE j.entite = 'voyage' AND j.id_entite = :id ORDER BY j.id DESC"
+        );
+        $stmt->execute(['id' => $id]);
+        Flight::render('admin/voyages/history', [
+            'voyage' => $voyage,
+            'history' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+        ]);
+    }
+
+    public static function markDeparted(int $id): void
+    {
+        Csrf::verifyPost();
+        $result = self::model()->markDeparted($id, (int) $_SESSION['user']['id']);
+        [$message, $type] = match ($result) {
+            'departed' => ['Le départ réel du voyage a été enregistré.', 'success'],
+            'not_found' => ['Ce voyage est introuvable.', 'error'],
+            'not_programmed' => ['Seul un voyage programmé peut être marqué comme parti.', 'error'],
+            'already_departed' => ['Le départ de ce voyage est déjà enregistré.', 'error'],
+            'not_ready' => ['Le départ ne peut pas être enregistré avant l’heure prévue.', 'error'],
+            default => ['Le départ n’a pas pu être enregistré.', 'error'],
+        };
+        if ($result === 'not_found') {
+            self::notFound();
             return;
         }
 
-        $count = $result['reservations_cancelled'];
-        $_SESSION['flash'] = 'Voyage annulé. '
-            . $count . ' réservation' . ($count === 1 ? '' : 's')
-            . ' annulée' . ($count === 1 ? '' : 's')
-            . ' ; les clients verront l’annulation dans « Mes réservations ».';
-        $_SESSION['flash_type'] = 'success';
+        $_SESSION['flash'] = $message;
+        $_SESSION['flash_type'] = $type;
         Flight::redirect('/admin/voyages');
     }
 

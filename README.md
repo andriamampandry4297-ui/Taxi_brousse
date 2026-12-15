@@ -19,10 +19,13 @@ sqlite3 database/taxi_brousse.sqlite ".read database/schemas.sql"
 
 La commande `sqlite3` doit être installée. Elle crée le fichier `database/taxi_brousse.sqlite` et exécute le schéma. Pour réinitialiser la base, supprimer ce fichier puis relancer la commande.
 
-Pour une base existante, appliquer une seule fois la migration des demandes de réinitialisation :
+Pour une base existante, appliquer les migrations une seule fois, dans l’ordre :
 
 ```sh
 sqlite3 database/taxi_brousse.sqlite ".read database/migrations/001_password_reset.sql"
+sqlite3 database/taxi_brousse.sqlite ".read database/migrations/002_reservation_workflow.sql"
+sqlite3 database/taxi_brousse.sqlite ".read database/migrations/003_actual_departure.sql"
+sqlite3 database/taxi_brousse.sqlite ".read database/migrations/004_refresh_v_voyages.sql"
 ```
 
 ## Données de test
@@ -34,6 +37,10 @@ sqlite3 database/taxi_brousse.sqlite ".read database/seeds.sql"
 ```
 
 Le seed ajoute des comptes administrateur, client et chauffeur, un client sans compte, des gares, trajets, véhicules, départs et réservations. Il peut être relancé sans recréer les comptes et garde un départ de démonstration futur par horaire. Le relancer réinitialise aussi les mots de passe des comptes de démonstration.
+
+Les demandes de réservation commencent « en attente de validation », sans paiement. L’administrateur peut les valider ou les annuler; un paiement n’est disponible au client qu’après validation. La confirmation est calculée uniquement pour une réservation validée et payée. Les voyages programmés ne peuvent pas être annulés ni supprimés; leurs modifications sont enregistrées dans `journal_actions` et visibles depuis leur historique.
+
+Le bouton de paiement client utilise une **simulation locale** (`SIM-*`) : il enregistre le montant et l’état payé dans SQLite mais ne débite aucun compte. Aucun prestataire de paiement réel n’est configuré.
 
 Comptes de démonstration (mot de passe commun : `test1234`) :
 
@@ -65,6 +72,7 @@ Pour lancer les tests du modèle de réinitialisation :
 
 ```sh
 php tests/password_reset_test.php
+php tests/reservation_workflow_test.php
 ```
 
 ## Migrations

@@ -40,6 +40,16 @@ Flight::route('POST /client/voyages/@id/reserver', function (string $id): void {
     }
     ClientReservationController::book($voyageId);
 });
+Flight::route('POST /client/reservations/@id/payer', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404', ['message' => 'Cette réservation est introuvable.']);
+        return;
+    }
+    ClientReservationController::pay($reservationId);
+});
 
 Flight::route('GET /chauffeur', function (): void {
     Auth::requireRole('chauffeur');
@@ -48,7 +58,7 @@ Flight::route('GET /chauffeur', function (): void {
 
 Flight::route('GET /admin', function (): void {
     Auth::requireRole('administrateur');
-    Flight::render('pages/role-home', ['user' => $_SESSION['user'], 'roleLabel' => 'Espace administrateur']);
+    AdminDashboardController::index();
 });
 
 Flight::route('GET /admin/clients', function (): void {
@@ -288,16 +298,45 @@ Flight::route('POST /admin/voyages/@id/modifier', function (string $id): void {
     }
     AdminVoyageController::update($voyageId);
 });
-Flight::route('POST /admin/voyages/@id/annuler', function (string $id): void {
+Flight::route('GET /admin/voyages/@id/historique', function (string $id): void {
     Auth::requireRole('administrateur');
     $voyageId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($voyageId === false) {
         AdminVoyageController::notFound();
         return;
     }
-    AdminVoyageController::cancel($voyageId);
+    AdminVoyageController::history($voyageId);
+});
+Flight::route('POST /admin/voyages/@id/depart', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $voyageId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($voyageId === false) {
+        AdminVoyageController::notFound();
+        return;
+    }
+    AdminVoyageController::markDeparted($voyageId);
 });
 Flight::route('GET /admin/reservations', function (): void {
     Auth::requireRole('administrateur');
     AdminReservationController::index();
+});
+Flight::route('POST /admin/reservations/@id/valider', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404', ['message' => 'Cette réservation est introuvable.']);
+        return;
+    }
+    AdminReservationController::approve($reservationId);
+});
+Flight::route('POST /admin/reservations/@id/annuler', function (string $id): void {
+    Auth::requireRole('administrateur');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404', ['message' => 'Cette réservation est introuvable.']);
+        return;
+    }
+    AdminReservationController::cancel($reservationId);
 });

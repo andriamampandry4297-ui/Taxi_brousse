@@ -15,10 +15,33 @@ final class ClientReservationController
 
     public static function myReservations(): void
     {
+        $flashType = $_SESSION['flash_type'] ?? 'success';
         Flight::render('client/reservations/index', [
             'reservations' => (new Reservation(Flight::db()))->getForUser((int) $_SESSION['user']['id']),
             'flash' => self::consumeFlash(),
+            'flashType' => $flashType,
+            'csrfToken' => Csrf::token(),
         ]);
+    }
+
+    public static function pay(int $reservationId): void
+    {
+        Csrf::verifyPost();
+        $result = (new Reservation(Flight::db()))->pay(
+            $reservationId,
+            (int) $_SESSION['user']['id']
+        );
+        [$message, $type] = match ($result) {
+            'paid' => ['Paiement simulé enregistré. Aucun compte bancaire n’a été débité.', 'success'],
+            'settled_without_payment' => ['Cette réservation ne comporte aucun frais à payer.', 'success'],
+            'not_found' => ['Cette réservation est introuvable.', 'error'],
+            'not_validated' => ['Le paiement sera disponible après validation par l’administrateur.', 'error'],
+            'already_paid' => ['Cette réservation est déjà payée.', 'error'],
+            default => ['Le paiement n’a pas pu être enregistré.', 'error'],
+        };
+        $_SESSION['flash'] = $message;
+        $_SESSION['flash_type'] = $type;
+        Flight::redirect('/client/reservations');
     }
 
     public static function book(int $voyageId): void

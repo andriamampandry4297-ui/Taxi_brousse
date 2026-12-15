@@ -6,6 +6,7 @@ $pageUrl = static function (int $targetPage) use ($filters, $sortKey, $direction
         'date' => $filters['date'],
         'statut' => $filters['statut'],
         'id_trajet' => $filters['id_trajet'],
+        'depart' => $filters['depart'],
         'tri' => $sortKey,
         'sens' => $direction,
         'page' => $targetPage,
@@ -49,6 +50,13 @@ $pageUrl = static function (int $targetPage) use ($filters, $sortKey, $direction
                 <?php endforeach; ?>
             </select>
         </label>
+        <label>Départ
+            <select name="depart">
+                <option value="">Tous</option>
+                <option value="1" <?= $filters['depart'] === '1' ? 'selected' : '' ?>>Déjà parti</option>
+                <option value="0" <?= $filters['depart'] === '0' ? 'selected' : '' ?>>En attente</option>
+            </select>
+        </label>
         <label>Trajet
             <select name="id_trajet">
                 <option value="">Tous</option>
@@ -81,11 +89,12 @@ $pageUrl = static function (int $targetPage) use ($filters, $sortKey, $direction
     <?php else: ?>
         <p><?= $total ?> voyage<?= $total === 1 ? '' : 's' ?>.</p>
         <table>
-            <thead><tr><th>Départ</th><th>Trajet</th><th>Véhicule</th><th>Chauffeur</th><th>Durée</th><th>Prix</th><th>Statut</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Départ prévu</th><th>Départ réel</th><th>Trajet</th><th>Véhicule</th><th>Chauffeur</th><th>Durée</th><th>Prix</th><th>Statut</th><th>Réservations</th><th>Encaissé</th><th>Reste à encaisser</th><th>Actions</th></tr></thead>
             <tbody>
             <?php foreach ($voyages as $voyage): ?>
                 <tr>
                     <td><?= $h($voyage['date_depart'] . ' ' . $voyage['heure_depart']) ?></td>
+                    <td><?= $voyage['date_depart_effectif'] === null ? '—' : $h($voyage['date_depart_effectif']) ?></td>
                     <td><?= $h($voyage['depart_ville'] . ' → ' . $voyage['arrivee_ville']) ?></td>
                     <td><?= $h($voyage['immatriculation']) ?></td>
                     <td><?= $h($voyage['chauffeur_nom']) ?></td>
@@ -93,17 +102,26 @@ $pageUrl = static function (int $targetPage) use ($filters, $sortKey, $direction
                     <td><?= number_format((int) $voyage['prix'], 0, ',', ' ') ?> Ar</td>
                     <td><?= $h($statusLabels[$voyage['statut']] ?? $voyage['statut']) ?></td>
                     <td>
-                        <?php if ($voyage['statut'] === 'programme'): ?>
+                        <?= (int) $voyage['total_reservations'] ?> au total<br>
+                        <?= (int) $voyage['validees_payees'] ?> validées/payées ·
+                        <?= (int) $voyage['validees_impayees'] ?> validées/impayées
+                    </td>
+                    <td><?= number_format((int) $voyage['montant_encaisse'], 0, ',', ' ') ?> Ar</td>
+                    <td><?= number_format((int) $voyage['reste_a_encaisser'], 0, ',', ' ') ?> Ar</td>
+                    <td>
+                        <?php if ($voyage['statut'] === 'programme' && $voyage['date_depart_effectif'] === null): ?>
                             <div class="actions">
                                 <a href="/admin/voyages/<?= (int) $voyage['id'] ?>/modifier">Modifier</a>
-                                <form class="inline" method="post" action="/admin/voyages/<?= (int) $voyage['id'] ?>/annuler" onsubmit="return confirm('Annuler ce voyage et ses réservations ?')">
-                                    <input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>">
-                                    <button class="danger" type="submit">Annuler</button>
-                                </form>
+                                <?php if (strtotime($voyage['date_depart'] . ' ' . $voyage['heure_depart']) <= time()): ?>
+                                    <form class="inline" method="post" action="/admin/voyages/<?= (int) $voyage['id'] ?>/depart" onsubmit="return confirm('Confirmer que le véhicule est parti ?')">
+                                        <input type="hidden" name="_csrf_token" value="<?= $h($csrfToken) ?>">
+                                        <button type="submit">Marquer le départ</button>
+                                    </form>
+                                <?php endif; ?>
                             </div>
-                        <?php else: ?>
-                            —
                         <?php endif; ?>
+                        <a href="/admin/reservations?voyage_id=<?= (int) $voyage['id'] ?>">Réservations</a>
+                        · <a href="/admin/voyages/<?= (int) $voyage['id'] ?>/historique">Historique</a>
                     </td>
                 </tr>
             <?php endforeach; ?>

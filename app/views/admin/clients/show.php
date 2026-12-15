@@ -29,7 +29,7 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
         <p>Aucune réservation enregistrée pour ce client.</p>
     <?php else: ?>
         <table>
-            <thead><tr><th>Départ</th><th>Trajet</th><th>Places</th><th>Montant</th><th>Statut</th></tr></thead>
+            <thead><tr><th>Départ</th><th>Trajet</th><th>Places</th><th>Montant</th><th>Validation</th><th>Paiement</th></tr></thead>
             <tbody>
             <?php foreach ($reservations as $reservation): ?>
                 <tr>
@@ -37,7 +37,8 @@ $h = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
                     <td><?= $h(($reservation['ville_depart'] ?? '—') . ' → ' . ($reservation['ville_arrivee'] ?? '—')) ?></td>
                     <td><?= (int) $reservation['nombre_places'] ?></td>
                     <td><?= number_format((int) $reservation['montant_total'], 0, ',', ' ') ?> Ar</td>
-                    <td><?= $h($reservation['statut']) ?></td>
+                    <td><?= $h($reservation['statut_validation']) ?></td>
+                    <td><?= $h($reservation['statut_paiement']) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

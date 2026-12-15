@@ -74,8 +74,8 @@ WHERE NOT EXISTS (
 );
 
 -- Réservation du client avec compte.
-INSERT INTO reservations (id_client, id_voyage, nombre_places, montant_total, statut, cree_par)
-SELECT c.id, v.id, 2, 60000, 'confirmee', u.id
+INSERT INTO reservations (id_client, id_voyage, nombre_places, montant_total, statut_validation, statut_paiement, cree_par)
+SELECT c.id, v.id, 2, 60000, 'validee', 'payee', u.id
 FROM clients AS c
 JOIN utilisateurs AS u ON u.id = c.id_utilisateur
 JOIN vehicules AS ve ON ve.immatriculation = 'TEST-1001'
@@ -90,8 +90,8 @@ WHERE u.email = 'client@taxi-brousse.test'
   );
 
 -- Réservation guichet à venir, pratique pour tester le blocage de suppression logique.
-INSERT INTO reservations (id_client, id_voyage, nombre_places, montant_total, statut, cree_par)
-SELECT c.id, v.id, 1, 30000, 'en_attente', admin.id
+INSERT INTO reservations (id_client, id_voyage, nombre_places, montant_total, statut_validation, statut_paiement, cree_par)
+SELECT c.id, v.id, 1, 30000, 'en_attente', 'impayee', admin.id
 FROM clients AS c
 JOIN vehicules AS ve ON ve.immatriculation = 'TEST-1002'
 JOIN voyages AS v ON v.id_vehicule = ve.id AND v.heure_depart = '08:00'
@@ -105,8 +105,8 @@ WHERE c.id_utilisateur IS NULL AND c.telephone = '0340000002'
       SELECT 1 FROM reservations r WHERE r.id_client = c.id AND r.id_voyage = v.id
   );
 
-INSERT INTO paiements (id_reservation, montant, mode, statut, reference)
-SELECT r.id, r.montant_total, 'guichet', 'paye', 'SEED-TEST-PAIEMENT'
+INSERT INTO paiements (id_reservation, montant, mode, statut, reference, date_paiement)
+SELECT r.id, r.montant_total, 'guichet', 'paye', 'SEED-TEST-PAIEMENT', datetime('now', 'localtime')
 FROM reservations AS r
 JOIN clients AS c ON c.id = r.id_client
 JOIN utilisateurs AS u ON u.id = c.id_utilisateur

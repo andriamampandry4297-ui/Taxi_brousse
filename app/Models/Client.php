@@ -77,7 +77,8 @@ final class Client
     public function getReservations(int $clientId): array
     {
         $stmt = $this->db->prepare(
-            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, r.statut, '
+            'SELECT r.id, r.date_reservation, r.nombre_places, r.montant_total, '
+            . 'r.statut_validation, r.statut_paiement, '
             . 'v.date_depart, v.heure_depart, g1.ville AS ville_depart, g2.ville AS ville_arrivee '
             . 'FROM reservations r '
             . 'LEFT JOIN voyages v ON v.id = r.id_voyage '
@@ -140,7 +141,7 @@ final class Client
             "SELECT 1 FROM reservations r "
             . "JOIN voyages v ON v.id = r.id_voyage "
             . "WHERE r.id_client = :client_id "
-            . "AND r.statut IN ('en_attente', 'confirmee') "
+            .             "AND r.statut_validation IN ('en_attente', 'validee') "
             . "AND v.statut = 'programme' "
             . "AND datetime(v.date_depart || ' ' || v.heure_depart) > :now "
             . 'LIMIT 1'
