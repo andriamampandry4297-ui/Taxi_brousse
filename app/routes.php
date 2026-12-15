@@ -31,6 +31,46 @@ Flight::route('GET /client/reservations', function (): void {
     Auth::requireRole('client');
     ClientReservationController::myReservations();
 });
+Flight::route('GET /client/reservations/@id/annuler', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::cancelConfirmation($reservationId);
+});
+Flight::route('POST /client/reservations/@id/annuler', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::cancel($reservationId);
+});
+Flight::route('POST /client/reservations/@id/paiement', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::declareDeposit($reservationId);
+});
+Flight::route('GET /client/reservations/@id/recu', function (string $id): void {
+    Auth::requireRole('client');
+    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($reservationId === false) {
+        Flight::response()->status(404);
+        Flight::render('errors/404');
+        return;
+    }
+    ClientReservationController::receipt($reservationId);
+});
 Flight::route('POST /client/voyages/@id/reserver', function (string $id): void {
     Auth::requireRole('client');
     $voyageId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -320,31 +360,3 @@ Flight::route('GET /admin/reservations', function (): void {
     Auth::requireRole('administrateur');
     AdminReservationController::index();
 });
-Flight::route('POST /admin/reservations/@id/valider', function (string $id): void {
-    Auth::requireRole('administrateur');
-    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($reservationId === false) {
-        Flight::response()->status(404);
-        Flight::render('errors/404', ['message' => 'Cette réservation est introuvable.']);
-        return;
-    }
-    AdminReservationController::approve($reservationId);
-});
-Flight::route('POST /admin/reservations/@id/annuler', function (string $id): void {
-    Auth::requireRole('administrateur');
-    $reservationId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($reservationId === false) {
-        Flight::response()->status(404);
-        Flight::render('errors/404', ['message' => 'Cette réservation est introuvable.']);
-        return;
-    }
-    AdminReservationController::cancel($reservationId);
-});
-
-
-
-// API REST - Voyages
-Flight::route(
-    'GET /api/v1/voyages',
-    [ApiVoyage::class, 'index']
-);

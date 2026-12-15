@@ -130,8 +130,9 @@ final class AdminVoyageController
 
     public static function history(int $id): void
     {
-        $voyage = self::model()->getById($id);
-        if ($voyage === null) {
+        Csrf::verifyPost();
+        $result = self::model()->cancel($id);
+        if ($result === null) {
             self::notFound();
             return;
         }
@@ -229,10 +230,10 @@ final class AdminVoyageController
         }
 
         $price = filter_var($values['prix'], FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 0],
+            'options' => ['min_range' => 1],
         ]);
         if ($price === false) {
-            $errors['prix'] = 'Le prix doit être un nombre entier positif ou nul.';
+            $errors['prix'] = 'Le prix doit être un nombre entier supérieur à zéro.';
         } else {
             $values['prix'] = $price;
         }

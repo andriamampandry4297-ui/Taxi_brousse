@@ -89,7 +89,6 @@ CREATE TABLE voyages (
     id_chauffeur INTEGER NOT NULL REFERENCES chauffeurs(id) ON DELETE RESTRICT,
     date_depart  TEXT NOT NULL CHECK (date_depart  GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
     heure_depart TEXT NOT NULL CHECK (heure_depart GLOB '[0-9][0-9]:[0-9][0-9]'),
-    date_depart_effectif TEXT,
     prix         INTEGER NOT NULL CHECK (prix >= 0),                                   -- en Ariary, par place
     statut       TEXT NOT NULL DEFAULT 'programme' CHECK (statut IN ('programme','annule','termine')),
     cree_par     INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
@@ -112,6 +111,7 @@ CREATE TABLE reservations (
     statut_paiement  TEXT NOT NULL DEFAULT 'impayee'
                      CHECK (statut_paiement IN ('impayee','payee')),
     annulee_le       TEXT,
+    motif_annulation TEXT,
     cree_par         INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL    -- client lui-même ou administrateur au guichet
 );
 CREATE INDEX idx_reservations_voyage ON reservations(id_voyage);
@@ -121,12 +121,17 @@ CREATE TABLE paiements (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     id_reservation INTEGER NOT NULL REFERENCES reservations(id) ON DELETE RESTRICT,
     montant        INTEGER NOT NULL CHECK (montant > 0),
-    mode           TEXT NOT NULL CHECK (mode IN ('en_ligne','guichet')),
-    statut         TEXT NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','paye','echoue','rembourse')),
-    reference      TEXT,
-    date_paiement  TEXT
+    mode           TEXT NOT NULL CHECK (mode IN ('mobile_money','caisse')),
+    statut         TEXT NOT NULL DEFAULT 'a_verifier' CHECK (statut IN ('a_verifier','paye','rejete','rembourse')),
+    operateur      TEXT,
+    numero_payeur  TEXT,
+    reference      TEXT COLLATE NOCASE UNIQUE,
+    verifie_par    INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    verifie_le     TEXT,
+    cree_le        TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX idx_paiements_reservation ON paiements(id_reservation);
+CREATE INDEX idx_paiements_statut ON paiements(statut, cree_le);
 
 -- JOURNAL DES ACTIONS (niveau 3, peut rester vide au début)
 CREATE TABLE journal_actions (
