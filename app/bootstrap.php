@@ -26,6 +26,13 @@ require_once __DIR__ . '/controllers/AdminDashboardController.php';
 require_once __DIR__ . '/controllers/AdminAuditLogController.php';
 require_once __DIR__ . '/controllers/ClientReservationController.php';
 require_once __DIR__ . '/controllers/PublicVoyageController.php';
+require_once __DIR__ . '/controllers/ApiVoyage.php';
+require_once __DIR__ . '/controllers/ApiGare.php';
+require_once __DIR__ . '/controllers/ApiTrajet.php';
+require_once __DIR__ . '/controllers/ApiVehicule.php';
+require_once __DIR__ . '/controllers/ApiChauffeur.php';
+require_once __DIR__ . '/controllers/ApiReservation.php';
+require_once __DIR__ . '/controllers/ApiClient.php';
 
 Flight::register('db', 'PDO', [
     'sqlite:' . SQLITE_DATABASE,
@@ -38,5 +45,5 @@ Flight::register('db', 'PDO', [
 Flight::db()->exec('PRAGMA foreign_keys = ON');
 
 require_once __DIR__ . '/routes.php';
-require_once __DIR__ . '/controllers/ApiVoyage.php';
+require_once __DIR__ . '/routes/api.php';
 Flight::start();
